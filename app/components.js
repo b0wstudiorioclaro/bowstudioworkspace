@@ -79,12 +79,46 @@ const UI = (() => {
     Cancelado: ['neutral', 'close'], Encerrado: ['neutral', 'archive'], Perdido: ['red', 'close'],
     Rascunho: ['neutral', 'edit'], 'Aguardando resposta': ['amber', 'hourglass'], Respondido: ['blue', 'clipboard'], Analisado: ['green', 'check'], Expirado: ['red', 'alert']
   };
-  const action = (name, label, symbol, opts = {}) => `<button type="button" class="button ${opts.className || ''} ${opts.iconOnly ? 'icon-button' : ''}" data-act="${esc(name)}"${opts.id != null ? ` data-id="${esc(opts.id)}"` : ''}${opts.value != null ? ` data-value="${esc(opts.value)}"` : ''}${opts.disabled ? ' disabled' : ''}${opts.iconOnly ? ` aria-label="${esc(label)}" title="${esc(label)}"` : ''}>${symbol ? icon(symbol, opts.small ? 15 : 17) : ''}${opts.iconOnly ? '' : `<span>${esc(label)}</span>`}</button>`;
+  // Botão: variantes primary, (secondary padrão), ghost e danger em className; iconOnly; loading mostra o indicador e bloqueia cliques.
+  const action = (name, label, symbol, opts = {}) => `<button type="button" class="button ${opts.className || ''} ${opts.iconOnly ? 'icon-button' : ''}" data-act="${esc(name)}"${opts.id != null ? ` data-id="${esc(opts.id)}"` : ''}${opts.value != null ? ` data-value="${esc(opts.value)}"` : ''}${opts.disabled ? ' disabled' : ''}${opts.loading ? ' aria-busy="true"' : ''}${opts.iconOnly ? ` aria-label="${esc(label)}" data-tooltip="${esc(label)}"` : ''}${opts.keys ? ` aria-keyshortcuts="${esc(opts.keys)}"` : ''}>${symbol ? icon(symbol, opts.small ? 15 : 17) : ''}${opts.iconOnly ? '' : `<span>${esc(label)}</span>`}</button>`;
+  function busy(button, on = true) {
+    if (!button) return;
+    button.toggleAttribute('aria-busy', on);
+    if (on) button.setAttribute('aria-busy', 'true');
+    button.disabled = on;
+  }
   const link = (name, label, id, subtitle = '') => `<button type="button" class="text-button record-link" data-act="${esc(name)}" data-id="${esc(id)}">${esc(label)}${subtitle ? `<small>${esc(subtitle)}</small>` : ''}</button>`;
+  const tone = label => Object.hasOwn(styles, label) ? styles[label][0] : 'neutral';
   const badge = (label, fallback) => {
-    const [tone, symbol] = Object.hasOwn(styles, label) ? styles[label] : [fallback || 'neutral', 'circle'];
-    return `<span class="badge tone-${tone}">${icon(symbol, 13)}${esc(label)}</span>`;
+    const [toneName, symbol] = Object.hasOwn(styles, label) ? styles[label] : [fallback || 'neutral', 'circle'];
+    return `<span class="badge tone-${toneName}">${icon(symbol, 13)}${esc(label)}</span>`;
   };
+  const chip = label => `<span class="chip">${esc(label)}</span>`;
+  const switchField = (label, name, { checked = false, hint = '', id = '', value = 'on' } = {}) =>
+    `<label class="switch-field"><input type="checkbox" role="switch" name="${esc(name)}" value="${esc(value)}"${id ? ` id="${esc(id)}"` : ''}${checked ? ' checked' : ''}><span>${esc(label)}${hint ? `<small>${esc(hint)}</small>` : ''}</span></label>`;
+  // Controle segmentado: um grupo de botões com aria-pressed; o valor vai em data-value.
+  const segmented = (act, values, active, label) => `<div class="segmented" role="group" aria-label="${esc(label)}">${values.map(([value, title, symbol]) =>
+    `<button type="button" data-act="${esc(act)}" data-value="${esc(value)}" aria-pressed="${String(value) === String(active)}">${symbol ? icon(symbol, 15) : ''}${esc(title)}</button>`).join('')}</div>`;
+  // Menu suspenso acessível por teclado (details/summary nativo); itens: [ação, rótulo, ícone, { id, value, danger }] ou '-'.
+  const menu = (label, symbol, items, { iconOnly = false, className = '', align = '' } = {}) => `<details class="menu"><summary class="button ${className} ${iconOnly ? 'icon-button' : ''}" aria-label="${esc(label)}"${iconOnly ? ` data-tooltip="${esc(label)}"` : ''}>${symbol ? icon(symbol, 17) : ''}${iconOnly ? '' : `<span>${esc(label)}</span>${icon('chevron', 13)}`}</summary>
+    <div class="menu-list ${align === 'start' ? 'align-start' : ''}" role="menu">${items.map(item => item === '-' ? '<hr>' : `<button type="button" role="menuitem" class="${item[3]?.danger ? 'menu-danger' : ''}" data-act="${esc(item[0])}"${item[3]?.id != null ? ` data-id="${esc(item[3].id)}"` : ''}${item[3]?.value != null ? ` data-value="${esc(item[3].value)}"` : ''}>${item[2] ? icon(item[2], 16) : ''}<span>${esc(item[1])}</span></button>`).join('')}</div></details>`;
+  const banner = (toneName, title, text = '', actions = '') => `<div class="banner tone-${esc(toneName)}" role="${toneName === 'red' ? 'alert' : 'status'}">${icon(toneName === 'red' ? 'alert' : toneName === 'green' ? 'check' : 'bell', 18)}<div><strong>${esc(title)}</strong>${text ? `<p>${esc(text)}</p>` : ''}</div>${actions ? `<div class="toolbar">${actions}</div>` : ''}</div>`;
+  function sparkline(values = [], label = '') {
+    const points = values.map(Number).filter(Number.isFinite);
+    if (points.length < 2) return '';
+    const min = Math.min(...points), max = Math.max(...points), span = max - min || 1;
+    const path = points.map((value, index) => `${index ? 'L' : 'M'}${(index * 96 / (points.length - 1)).toFixed(1)} ${(25 - (value - min) / span * 22).toFixed(1)}`).join(' ');
+    return `<svg class="sparkline" viewBox="0 0 96 28" role="img" aria-label="${esc(label || 'Tendência')}"><path d="${path}"/></svg>`;
+  }
+  // KPI: valor, variação contra o período anterior e minigráfico opcional.
+  function kpi({ label, value, delta = null, deltaLabel = 'vs. período anterior', spark = [], action = '', actionValue = '', inverse = false }) {
+    const direction = delta == null || !Number.isFinite(delta) ? '' : delta > 0.0005 ? 'up' : delta < -0.0005 ? 'down' : 'flat';
+    const good = direction === 'flat' ? 'flat' : (direction === 'up') !== inverse ? 'up' : 'down';
+    const deltaHtml = direction ? `<span class="delta ${good}" title="${esc(deltaLabel)}">${icon(direction === 'down' ? 'downLeft' : direction === 'up' ? 'upRight' : 'arrow', 13)}${esc(`${Math.abs(delta * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`)}<span class="sr-only"> ${direction === 'up' ? 'de alta' : direction === 'down' ? 'de queda' : 'estável'} ${esc(deltaLabel)}</span></span>` : '<span></span>';
+    const inside = `<span class="kpi-label">${esc(label)}</span><strong class="kpi-value">${esc(value)}</strong><span class="kpi-foot">${deltaHtml}${sparkline(spark, `Tendência de ${label}`)}</span>`;
+    return action ? `<button type="button" class="kpi" data-act="${esc(action)}" data-value="${esc(actionValue)}">${inside}</button>` : `<div class="kpi">${inside}</div>`;
+  }
+  const card = (title, html, { footer = '', className = '' } = {}) => `<section class="card ${className}">${title ? `<h3 class="card-title">${esc(title)}</h3>` : ''}${html}${footer ? `<div class="card-foot">${footer}</div>` : ''}</section>`;
   const options = (values, selected) => values.map(entry => {
     const [value, label] = Array.isArray(entry) ? entry : [entry, entry];
     return `<option value="${esc(value)}"${String(value) === String(selected) ? ' selected' : ''}>${esc(label)}</option>`;
@@ -110,7 +144,7 @@ const UI = (() => {
     return `<span class="avatar ${opts}" aria-hidden="true">${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : esc(initials(name))}</span>`;
   };
 
-  const empty = (message, detail = '', symbol = 'box', call = '') => `<div class="empty-state"><span class="empty-icon">${icon(symbol, 20)}</span><strong>${esc(message)}</strong>${detail ? `<p>${esc(detail)}</p>` : ''}${call}</div>`;
+  const empty = (message, detail = '', symbol = 'box', call = '') => `<div class="empty-state"><span class="empty-icon">${icon(symbol, 20)}</span><strong>${esc(message)}</strong>${detail ? `<p>${esc(detail)}</p>` : ''}${call ? `<div class="empty-action">${call}</div>` : ''}</div>`;
   const loading = label => `<div class="skeleton" role="status" aria-label="${esc(label)}"><span aria-hidden="true"></span><span aria-hidden="true"></span></div>`;
   const panel = (title, html, control = '', className = '') => `<section class="panel ${className}"><div class="panel-head"><h2>${esc(title)}</h2>${control}</div>${html}</section>`;
   function recordSection(title, html, { id, count, preference, lane = false, dropStatus = '' }) {
@@ -133,7 +167,7 @@ const UI = (() => {
   const page = (title, html, controls = '', detail = '') => `<header class="page-head"><div><h1 id="pageTitle" tabindex="-1">${esc(title)}</h1>${detail ? `<p>${esc(detail)}</p>` : ''}</div>${controls ? `<div class="page-actions">${controls}</div>` : ''}</header>${html}`;
   const tabs = (id, values, active, label) => `<nav class="tabs" aria-label="${esc(label)}">${values.map(([value, title, symbol]) => `<button type="button" data-act="${id}" data-value="${esc(value)}" ${active === value ? 'aria-current="page"' : ''}>${symbol ? icon(symbol, 16) : ''}${esc(title)}</button>`).join('')}</nav>`;
   const table = (labels, rows, emptyHtml, caption = '') => rows.length
-    ? `<div class="table-scroll"><table role="table">${caption ? `<caption class="sr-only">${esc(caption)}</caption>` : ''}<thead role="rowgroup"><tr role="row">${labels.map(label => `<th role="columnheader" scope="col">${label}</th>`).join('')}</tr></thead><tbody role="rowgroup">${rows.map(row => `<tr role="row">${row.map((cell, index) => `<td role="cell" data-label="${esc(labels[index]?.replace(/<[^>]*>/g, '') || '')}">${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : emptyHtml;
+    ? `<div class="table-scroll" tabindex="0"${caption ? ` role="region" aria-label="Tabela: ${esc(caption)}"` : ''}><table role="table">${caption ? `<caption class="sr-only">${esc(caption)}</caption>` : ''}<thead role="rowgroup"><tr role="row">${labels.map(label => `<th role="columnheader" scope="col">${label}</th>`).join('')}</tr></thead><tbody role="rowgroup">${rows.map(row => `<tr role="row">${row.map((cell, index) => `<td role="cell" data-label="${esc(labels[index]?.replace(/<[^>]*>/g, '') || '')}">${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : emptyHtml;
 
   function input(label, name, { value = '', type = 'text', choices, optional = false, span = false, min, max, step, accept, hint } = {}) {
     const access = `name="${esc(name)}" ${optional ? '' : 'required'}`;
@@ -223,5 +257,5 @@ const UI = (() => {
     reader.readAsDataURL(file);
   });
 
-  return { icon, action, link, badge, statusSelect, updateStatusSelect, avatar, options, empty, loading, panel, recordSection, setRecordCollapsed, page, tabs, table, input, form, detail, confirm, progress, download, csv, fileData };
+  return { tone, chip, switchField, segmented, menu, banner, sparkline, kpi, card, busy, icon, action, link, badge, statusSelect, updateStatusSelect, avatar, options, empty, loading, panel, recordSection, setRecordCollapsed, page, tabs, table, input, form, detail, confirm, progress, download, csv, fileData };
 })();

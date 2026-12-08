@@ -91,8 +91,9 @@
 .login-art[data-rendering="webgl"] .login-symbol { visibility: hidden; }
 .login-slogan {
   margin: var(--space-4) 0 0;
+  color: var(--ink);
   font: 700 clamp(20px, 8.4cqi, 54px)/1.1 var(--font-family);
-  letter-spacing: -.04em;
+  letter-spacing: var(--tracking-display);
   white-space: nowrap;
 }
 .login-card {
@@ -135,7 +136,7 @@
   color: var(--ink);
   font-size: clamp(26px, 4.2vw, 36px);
   line-height: 1.08;
-  letter-spacing: -.04em;
+  letter-spacing: var(--tracking-h1);
 }
 
 .login-card form,
@@ -258,7 +259,7 @@
   min-height: var(--space-6);
   font-size: clamp(8px, 3.05cqi, 11px);
   line-height: 1.35;
-  letter-spacing: -.02em;
+  letter-spacing: 0;
   white-space: nowrap;
 }
 .login-legal button { font-weight: 500; }
@@ -301,3 +302,7 @@
   .login-card { padding: var(--space-5) var(--space-6); }
   .login-legal { margin-inline: calc(-1 * var(--space-4)); }
 }
+
+/* Cor base do fundo do login, para o primeiro quadro e para leitores de contraste (o grainient é um canvas). */
+body:has(> .login-screen[data-theme="light"]:not([hidden])) { background: #f8f3f0; }
+body:has(> .login-screen[data-theme="dark"]:not([hidden])) { background: #120f17; }

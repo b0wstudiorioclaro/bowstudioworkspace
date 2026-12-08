@@ -43,7 +43,7 @@ const BowCalendar = (() => {
         <div class="mobile-dots" aria-hidden="true">${[...new Set(rows.map(item=>item.type))].slice(0,3).map(type => `<span class="event-${type}"></span>`).join('')}</div></div>`;
     }
     return `<div class="calendar-grid calendar-compact" aria-label="${view === 'week' ? 'Semana' : 'Mês'}">${weekdays.map(day=>`<div class="calendar-weekday">${day}</div>`).join('')}${days.map(renderDay).join('')}</div>
-    <div class="mobile-agenda stack"><h3>${prettyDate(current)}</h3>${dayItems(current,items)}</div>`;
+    <div class="mobile-agenda stack"><h2 class="agenda-day-title">${prettyDate(current)}</h2>${dayItems(current,items)}</div>`;
   }
   const demandEvents = items => items.filter(item=>item.date).map(item=>({ type:'demand',date:item.date,time:item.time,id:item.id,label:item.title }));
   function nav(name, current, mode) {
@@ -63,7 +63,7 @@ const BowCalendar = (() => {
     const selections = [['','Todos'],...Object.entries(labels).filter(([id])=>BowStore.hasFinance() || !['income','expense'].includes(id))];
     return U.page('Calendário',`<div class="stack">${U.tabs('calendar-mode',[['month','Mês','calendar'],['week','Semana','board'],['day','Dia','list']],view,'Período do calendário')}
       <div class="between">${nav('main',current,view)}<label class="field"><span class="sr-only">Categoria de evento</span><select id="calendarType">${U.options(selections,A.pref('calendar-type',''))}</select></label></div>
-      <div class="chart-legend" aria-label="Legenda">${selections.slice(1).map(([id,label])=>`<span class="event-${id}"><i class="legend-dot" style="--swatch:var(--event-fg)"></i>${esc(label)}</span>`).join('')}</div>
+      <div class="chart-legend" aria-label="Legenda">${selections.slice(1).map(([id,label])=>`<span class="event-${id}"><i class="legend-dot swatch-event"></i>${esc(label)}</span>`).join('')}</div>
       ${calendar(view,current,filtered(),'main')}</div>`,U.action('calendar-create','Novo evento','plus',{value:current,className:'primary'}));
   }
   function meeting(id,date) {

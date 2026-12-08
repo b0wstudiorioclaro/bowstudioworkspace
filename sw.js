@@ -1,11 +1,11 @@
-const CACHE_NAME = 'bow-studio-pwa-workspace-v8-28';
+const CACHE_NAME = 'bow-studio-pwa-workspace-v9-01';
 const APP_FILES = [
   './index.html', './termos.html', './privacidade.html', './cookies.html', './pwa.js', './manifest.json', './icon-five.png',
   './icone-app-192.png', './icone-app-512.png',
   './logos/logotipo%20b0w%20branca.svg', './logos/simbolo%20b0w%20branca.svg', './logos/simbolo-hero-bow.svg',
   './app/login-symbol.png', './app/grainient.mjs', './app/theme.css', './app/login.css', './app/documents.css', './app/domain.js', './app/store.js', './app/components.js',
   './app/schedule-parser.js', './app/documents.js', './app/workspace.js', './app/dashboard.js', './app/clients.js', './app/briefing-forms.js', './app/briefings.js',
-  './app/projects.js', './app/demands.js', './app/finance.js', './app/calendar.js', './app/operations.js', './app/settings.js', './app/cookies.js', './app/agents.js', './app/init.js',
+  './app/projects.js', './app/demands.js', './app/finance.js', './app/calendar.js', './app/operations.js', './app/settings.js', './app/cookies.js', './app/agents.js', './app/styleguide.js', './app/init.js',
   './fonts/Satoshi-Regular.woff2', './fonts/Satoshi-Medium.woff2', './fonts/Satoshi-Bold.woff2',
   './fonts/ClashDisplay-Medium.woff2', './fonts/ClashDisplay-Semibold.woff2', './fonts/ClashDisplay-Bold.woff2'
 ];

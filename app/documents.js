@@ -54,37 +54,37 @@ function openClientSchedulePdfModal(clientId, month = null, editorialOnly = fals
 
   const rowsHtml = clientDemands.map(d => `
     <tr>
-      <td style="font-weight:700;width:18%">${prettyDate(scheduleDate(d).slice(0, 10))}${(scheduleDate(d).slice(11,16) || d.time) ? `<div style="font-size:11px;color:#787873;font-weight:500">${esc(scheduleDate(d).slice(11,16) || d.time)}</div>` : ''}</td>
-      <td style="font-weight:600">${esc(d.title)}</td>
-      <td style="width:18%;text-align:right"><span style="padding:4px 9px;border-radius:12px;font-size:10px;background:#e6ecf2;color:#161614;font-weight:700">${esc(d.status || 'Agendado')}</span></td>
+      <td class="sched-date">${prettyDate(scheduleDate(d).slice(0, 10))}${(scheduleDate(d).slice(11,16) || d.time) ? `<div class="sched-time">${esc(scheduleDate(d).slice(11,16) || d.time)}</div>` : ''}</td>
+      <td class="sched-title">${esc(d.title)}</td>
+      <td class="sched-status"><span class="sched-chip">${esc(d.status || 'Agendado')}</span></td>
     </tr>
-  `).join('') || `<tr><td colspan="3" style="text-align:center;padding:28px;color:#787873">Nenhuma demanda agendada para este cliente.</td></tr>`;
+  `).join('') || `<tr><td colspan="3" class="sched-empty">Nenhuma demanda agendada para este cliente.</td></tr>`;
 
   document.getElementById('a4ScheduleSheet').innerHTML = `
     <div>
       <div class="inv-header">
         <div class="inv-logos-partnership">
           <div class="inv-wordmark"><img src="${esc(bowLogoSrc)}" alt="BOW STUDIO"></div>
-          ${c.logoData ? `<div class="inv-partner-divider" style="display:inline-flex">×</div><div class="inv-client-logo-box" style="display:inline-flex"><img src="${esc(safeImage(c.logoData))}" alt="${esc(c.name)}"></div>` : ''}
+          ${c.logoData ? `<div class="inv-partner-divider is-visible">×</div><div class="inv-client-logo-box is-visible"><img src="${esc(safeImage(c.logoData))}" alt="${esc(c.name)}"></div>` : ''}
         </div>
         <div class="inv-doc-meta">
           <div class="inv-badge">CRONOGRAMA DE CONTEÚDO</div>
           <div class="inv-doc-number">${esc(c.name)}</div>
-          <div style="font-size:12px;color:#787873;margin-top:4px">Emissão: <strong style="color:#161614">${new Date().toLocaleDateString('pt-BR')}</strong></div>
+          <div class="inv-issue">Emissão: <strong>${new Date().toLocaleDateString('pt-BR')}</strong></div>
         </div>
       </div>
-      <div style="background:#e6ecf2;border-radius:12px;padding:14px 18px;margin-bottom:22px;display:flex;justify-content:space-between;align-items:center">
+      <div class="sched-banner">
         <div>
-          <span style="font-size:10px;text-transform:uppercase;color:#555;font-weight:700;letter-spacing:1px">CLIENTE PARCEIRO</span>
-          <div style="font-size:16px;font-weight:700;margin-top:2px">${esc(c.name)} — ${esc(c.service || 'Gestão Criativa')}</div>
+          <span class="sched-label">CLIENTE PARCEIRO</span>
+          <div class="sched-client">${esc(c.name)} — ${esc(c.service || 'Gestão Criativa')}</div>
         </div>
-        <div style="text-align:right">
-          <span style="font-size:10px;text-transform:uppercase;color:#555;font-weight:700;letter-spacing:1px">TOTAL PROGRAMADO</span>
-          <div style="font-size:18px;font-weight:700;margin-top:2px">${clientDemands.length} entregas</div>
+        <div class="sched-total">
+          <span class="sched-label">TOTAL PROGRAMADO</span>
+          <div class="sched-count">${clientDemands.length} entregas</div>
         </div>
       </div>
       <table class="inv-table">
-        <thead><tr><th>Data & Hora</th><th>Conteúdo / Formato / Pauta</th><th style="text-align:right">Status</th></tr></thead>
+        <thead><tr><th>Data & Hora</th><th>Conteúdo / Formato / Pauta</th><th class="sched-status">Status</th></tr></thead>
         <tbody>${rowsHtml}</tbody>
       </table>
     </div>
@@ -110,7 +110,7 @@ function openContractViewer(clientId){
   downloadBtn.download = c.contractPdfName || `Contrato_${c.name.replace(/\s+/g,'_')}.pdf`;
   document.getElementById('btnEditClientContract').onclick = () => { closeContractView(); BowApp.clientEditor(c.id); };
   document.getElementById('viewContractBody').innerHTML = `
-    <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)">
+    <div class="contract-meta">
       <span>Arquivo: <b>${esc(c.contractPdfName || 'Contrato PDF')}</b></span>
       <span>Valor: <b>${money(c.value)}</b></span>
     </div>

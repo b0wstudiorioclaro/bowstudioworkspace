@@ -36,6 +36,7 @@
   <script defer src="./app/settings.js"></script>
   <script defer src="./app/cookies.js"></script>
   <script defer src="./app/agents.js"></script>
+  <script defer src="./app/styleguide.js"></script>
   <script defer src="./pwa.js"></script>
   <script defer src="./app/init.js"></script>
 </head>
@@ -122,7 +123,7 @@
     </section>
   </main>
   <div class="app" id="appShell" hidden>
-    <a class="skip-link" href="#view">Pular para o conteúdo</a>
+    <nav class="skip-nav" aria-label="Atalhos de acessibilidade"><a class="skip-link" href="#view">Pular para o conteúdo</a></nav>
     <button class="sidebar-overlay" type="button" id="sidebarOverlay" aria-label="Fechar navegação" hidden></button>
     <aside class="sidebar" id="sidebar" aria-label="Navegação principal"></aside>
     <div class="workspace" id="workspace">
@@ -158,7 +159,7 @@
         <div class="field"><label for="invClientContact">Contato / CNPJ / E-mail do Cliente</label><input type="text" id="invClientContact" placeholder="Opcional"></div>
         <div class="field"><label for="invServiceCategory">Modalidade (Tipo de Serviço / Projeto)</label><input type="text" id="invServiceCategory"></div>
         <div class="field"><label for="invServiceScope">Serviços / Escopo Detalhado</label><textarea id="invServiceScope" rows="3"></textarea></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div class="doc-field-pair">
           <div class="field"><label for="invValue">Valor Total (R$)</label><input type="number" min="0" step="0.01" id="invValue"></div>
           <div class="field"><label for="invDue">Data de Vencimento</label><input type="date" id="invDue"></div>
         </div>
@@ -174,8 +175,8 @@
         <div class="field"><label for="invPixKey">Chave Pix / Dados p/ Pagamento (Fica salvo)</label><input type="text" id="invPixKey"></div>
         <div class="field"><label for="invStudioReceiver">Titular / CNPJ da BOW Studio (Fica salvo)</label><input type="text" id="invStudioReceiver"></div>
         <div class="field"><label for="invNotes">Instruções / Observações na Nota</label><textarea id="invNotes" rows="2"></textarea></div>
-        <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:10px;cursor:pointer">
-          <input type="checkbox" id="invAutoRegisterCheck" checked style="width:auto">
+        <label class="check-field doc-register-check">
+          <input type="checkbox" id="invAutoRegisterCheck" checked>
           Lançar também em "Contas a Receber" (Pendente)
         </label>
       </div>
@@ -192,7 +193,7 @@
               <div class="inv-doc-meta">
                 <div class="inv-badge">NOTA DE COBRANÇA</div>
                 <div class="inv-doc-number" id="prevDocNum">#BOW-2026</div>
-                <div style="font-size:12px;color:#787873;margin-top:4px">Emissão: <strong id="prevIssueDate" style="color:#161614"></strong></div>
+                <div class="inv-issue">Emissão: <strong id="prevIssueDate"></strong></div>
               </div>
             </div>
 
@@ -205,7 +206,7 @@
                 </div>
               </div>
               <div class="inv-party-card">
-                <div style="min-width:0">
+                <div class="inv-party-copy">
                   <div class="inv-party-label">CLIENTE / DESTINATÁRIO</div>
                   <div class="inv-party-name" id="prevClientName">—</div>
                   <div class="inv-party-sub" id="prevClientContact">—</div>
@@ -216,12 +217,12 @@
 
             <table class="inv-table">
               <thead>
-                <tr><th style="width:28%">Modalidade</th><th>Descrição do Serviço / Escopo</th><th style="width:22%">Valor</th></tr>
+                <tr><th class="inv-col-type">Modalidade</th><th>Descrição do Serviço / Escopo</th><th class="inv-col-value">Valor</th></tr>
               </thead>
               <tbody>
                 <tr>
                   <td><strong id="prevServiceCategory">Serviço Recorrente</strong></td>
-                  <td id="prevServiceScope" style="line-height:1.5">Social Media & Tráfego Pago</td>
+                  <td id="prevServiceScope" class="inv-scope">Social Media & Tráfego Pago</td>
                   <td id="prevRowValue">R$ 0,00</td>
                 </tr>
               </tbody>
@@ -229,8 +230,8 @@
 
             <div class="inv-total-strip">
               <div class="inv-total-box">
-                <div class="inv-total-row"><span>Vencimento</span><strong style="color:#fff" id="prevDueDate">—</strong></div>
-                <div class="inv-total-row"><span>Meio de Pagamento</span><strong style="color:#fff" id="prevMethodBadge">Pix</strong></div>
+                <div class="inv-total-row"><span>Vencimento</span><strong class="inv-total-value" id="prevDueDate">—</strong></div>
+                <div class="inv-total-row"><span>Meio de Pagamento</span><strong class="inv-total-value" id="prevMethodBadge">Pix</strong></div>
                 <div class="inv-total-final"><span>Total a Pagar</span><strong id="prevTotalValue">R$ 0,00</strong></div>
               </div>
             </div>
@@ -238,16 +239,16 @@
             <div class="inv-payment-box">
               <div class="inv-payment-title">
                 <span>&#x25C8;&#xFE0E; Dados para Pagamento</span>
-                <span id="prevPaymentMethodTag" style="background:#161614;color:#fff;padding:3px 9px;border-radius:6px;font-size:10px">PIX</span>
+                <span id="prevPaymentMethodTag" class="inv-method-tag">PIX</span>
               </div>
               <div class="inv-payment-grid">
                 <div>
-                  <div style="font-size:10px;text-transform:uppercase;color:#787873;font-weight:700">Chave Pix / Dados Bancários</div>
-                  <div id="prevPixKey" style="font-weight:700;font-size:14px;margin-top:3px;word-break:break-all">—</div>
+                  <div class="inv-field-label">Chave Pix / Dados Bancários</div>
+                  <div id="prevPixKey" class="inv-field-value is-break">—</div>
                 </div>
                 <div>
-                  <div style="font-size:10px;text-transform:uppercase;color:#787873;font-weight:700">Favorecido / Beneficiário</div>
-                  <div id="prevReceiverName" style="font-weight:700;font-size:14px;margin-top:3px">BOW STUDIO</div>
+                  <div class="inv-field-label">Favorecido / Beneficiário</div>
+                  <div id="prevReceiverName" class="inv-field-value">BOW STUDIO</div>
                 </div>
               </div>
             </div>
@@ -265,7 +266,7 @@
 
     <div class="form-actions invoice-actions-bar">
       <button type="button" class="btn btn-light btn-small" data-act="invoice-close">Fechar</button>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="toolbar">
         <button type="button" class="btn btn-light btn-small" data-act="document-print">&#x2399;&#xFE0E; Imprimir</button>
         <button type="button" class="btn btn-primary" id="btnDownloadInvoicePdf" data-act="invoice-download">&#x2199;&#xFE0E; Baixar PDF</button>
       </div>
@@ -283,7 +284,7 @@
       </div>
       <button type="button" class="close" aria-label="Fechar" data-act="schedule-close">×</button>
     </div>
-    <div class="invoice-preview-col" style="max-height:72vh">
+    <div class="invoice-preview-col is-short">
       <div class="a4-invoice-sheet" id="a4ScheduleSheet"></div>
     </div>
     <div class="form-actions">
@@ -303,9 +304,9 @@
     <div id="viewContractBody"></div>
     <div class="form-actions">
       <button type="button" class="btn btn-light btn-small" data-act="contract-close">Fechar</button>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <div class="toolbar">
         <button type="button" class="btn btn-light btn-small" id="btnEditClientContract">Substituir / Editar Cliente &#x270E;&#xFE0E;</button>
-        <a id="btnDownloadContractPdf" href="#" download="contrato.pdf" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-small" style="text-decoration:none">Baixar / Abrir PDF &#x2197;&#xFE0E;</a>
+        <a id="btnDownloadContractPdf" href="#" download="contrato.pdf" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-small">Baixar / Abrir PDF &#x2197;&#xFE0E;</a>
       </div>
     </div>
   </div>

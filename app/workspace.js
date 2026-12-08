@@ -12,6 +12,8 @@ const BowApp = (() => {
     ['Administração', [['team', 'Equipe', 'user'], ['reports', 'Relatórios', 'list'], ['settings', 'Configurações', 'settings']]]
   ];
   const routeMeta = new Map(groups.flatMap(([group, links]) => links.map(([route, name, icon]) => [route, { group, name, icon }])));
+  // Rotas internas ficam fora da navegação e exigem perfil administrador (ou o workspace local).
+  routeMeta.set('styleguide', { group: 'Interno', name: 'Styleguide', icon: 'layers' });
   const renderers = new Map(), actions = new Map();
   const view = document.querySelector('#view');
   const shell = document.querySelector('#appShell');
@@ -74,12 +76,50 @@ const BowApp = (() => {
   const ref = name => actions.get(name);
   const register = (name, handler) => renderers.set(name, handler);
   const handle = (name, handler) => actions.set(name, handler);
-  function toast(message, error = false) {
+  // toast(mensagem, true) para erro; toast(mensagem, { undo, error, duration }) oferece "Desfazer".
+  function toast(message, options = false) {
+    const { error = options === true, undo, duration = undo ? 7000 : 4200 } = typeof options === 'object' ? options : {};
     const element = document.querySelector('#toast');
     clearTimeout(toastTimer);
     element.classList.toggle('error', error);
-    element.textContent = message;
-    toastTimer = setTimeout(() => { element.textContent = ''; }, 4200);
+    element.textContent = '';
+    const text = document.createElement('span');
+    text.textContent = message;
+    element.append(text);
+    if (typeof undo === 'function') {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'button ghost';
+      button.textContent = 'Desfazer';
+      button.addEventListener('click', async () => {
+        element.textContent = '';
+        try { await undo(); } catch (failure) { toast(failure.message || 'Não foi possível desfazer.', true); }
+      }, { once: true });
+      element.append(button);
+    }
+    toastTimer = setTimeout(() => { element.textContent = ''; }, duration);
+  }
+
+  // Aparência: tema e densidade ficam salvos por usuário; "sistema" acompanha o aparelho.
+  const systemLight = matchMedia('(prefers-color-scheme: light)');
+  const themePref = () => ['light', 'dark', 'system'].includes(pref('theme', 'dark')) ? pref('theme', 'dark') : 'dark';
+  const resolvedTheme = () => themePref() === 'system' ? (systemLight.matches ? 'light' : 'dark') : themePref();
+  function applyAppearance() {
+    const root = document.documentElement;
+    if (!ready) { delete root.dataset.theme; delete root.dataset.density; }
+    else {
+      root.dataset.theme = resolvedTheme();
+      root.dataset.density = pref('density', 'comfortable') === 'compact' ? 'compact' : 'comfortable';
+    }
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', ready && resolvedTheme() === 'light' ? '#f4f1ee' : '#0c0c0e');
+    document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', ready ? resolvedTheme() : 'dark');
+    syncBackground();
+  }
+  function setAppearance(name, value) {
+    setPref(name, value);
+    applyAppearance();
+    shellRender();
+    refresh();
   }
 
   function syncIndicator() {
@@ -147,8 +187,8 @@ const BowApp = (() => {
     const notices = `<button type="button" class="button icon-button ghost notification-button" data-act="notifications" aria-label="${label}" title="Notificações">${UI.icon('bell')}${dot}</button>`;
     const agents = `<button type="button" class="button ghost agent-trigger" data-act="agents-open" aria-label="Agentes" title="Agentes">${UI.icon('sparkles', 17)}<span>Agentes</span></button>`;
     const quickAdd = `<button type="button" class="button ${dashboard ? '' : 'primary'}" id="quickAdd" data-act="quick-add" aria-label="Criar novo" title="Criar novo">${UI.icon('plus', 17)}<span>Novo</span></button>`;
-    const profileButton = `<button type="button" class="button ghost profile-button" data-act="profile" title="Perfil de ${esc(actor())}" aria-label="Perfil de ${esc(actor())}">
-      ${UI.avatar(actor(), '', 'round')}<span class="profile-copy"><span class="profile-name">${esc(dashboard ? actor() : actor().split(' ')[0])}</span>${dashboard ? `<small>${esc(profile.email || 'Acesso local')}</small>` : ''}</span>${dashboard ? '' : UI.icon('chevron', 13)}</button>`;
+    const profileButton = `<button type="button" class="button ghost profile-button" data-act="profile">
+      ${UI.avatar(actor(), '', 'round')}<span class="profile-copy"><span class="profile-name">${esc(dashboard ? actor() : actor().split(' ')[0])}</span>${dashboard ? `<small>${esc(profile.email || 'Acesso local')}</small>` : ''}</span><span class="sr-only">, abrir perfil</span>${dashboard ? '' : UI.icon('chevron', 13)}</button>`;
     const sync = '<span class="sync-info" id="syncStatus" role="status"></span>';
     topbar.classList.toggle('overview-header', dashboard);
     topbar.innerHTML = dashboard ? `<div class="overview-intro">${mobileNav}<div class="overview-heading">
@@ -178,7 +218,8 @@ const BowApp = (() => {
   }
 
   function allowedRoute(name) {
-    return Boolean(routeMeta.has(name) && (S.hasFinance() || routeMeta.get(name).group !== 'Financeiro'));
+    const group = routeMeta.get(name)?.group;
+    return Boolean(routeMeta.has(name) && (S.hasFinance() || group !== 'Financeiro') && (group !== 'Interno' || S.isAdmin()));
   }
   function fromHash() {
     try {
@@ -313,6 +354,11 @@ const BowApp = (() => {
     for (const dialog of [recordDialog,searchDialog]) dialog.addEventListener('close', () => {
       if (!dialog.open) dialog.replaceChildren();
     });
+    document.addEventListener('click', event => {
+      for (const open of document.querySelectorAll('details.menu[open]')) {
+        if (!open.contains(event.target) || event.target.closest('.menu-list [data-act]')) open.open = false;
+      }
+    }, true);
     document.addEventListener('click', async event => {
       const dismiss = event.target.closest('[data-dismiss]');
       if (dismiss) { dismiss.closest('dialog')?.close(); return; }
@@ -333,6 +379,15 @@ const BowApp = (() => {
     onMobile.addEventListener('change', () => { if (!onMobile.matches) closeMobile(); if (ready) shellRender(); });
     document.addEventListener('keydown', event => {
       if (!ready) return;
+      const openMenu = document.querySelector('details.menu[open]');
+      if (event.key === 'Escape' && openMenu) { openMenu.open = false; openMenu.querySelector('summary').focus(); return; }
+      if (openMenu && ['ArrowDown', 'ArrowUp'].includes(event.key)) {
+        const items = [...openMenu.querySelectorAll('.menu-list button')];
+        const index = items.indexOf(document.activeElement);
+        event.preventDefault();
+        items[(index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]?.focus();
+        return;
+      }
       if (event.key === 'Escape' && sidebar.classList.contains('is-open')) closeMobile();
       if (event.key === 'Tab' && sidebar.classList.contains('is-open')) {
         const buttons = [...sidebar.querySelectorAll('button, summary')].filter(element => element.getClientRects().length && getComputedStyle(element).visibility === 'visible');
@@ -349,10 +404,11 @@ const BowApp = (() => {
     bindLoginTheme();
     bindAccess();
     brandMotion.addEventListener('change', () => { syncBackground(); syncBrand(); });
+    systemLight.addEventListener('change', () => { if (ready && themePref() === 'system') applyAppearance(); });
   }
 
   function syncBackground() {
-    grainient.dataset.theme = ready ? 'dark' : loginScreen.dataset.theme;
+    grainient.dataset.theme = ready ? resolvedTheme() : loginScreen.dataset.theme;
     grainient.dataset.mode = ready ? 'workspace' : 'login';
     if (!brandMotion.matches) {
       backgroundController?.abort();
@@ -678,10 +734,13 @@ const BowApp = (() => {
     ready = true;
     stopBrand();
     route = fromHash();
+    if (new URLSearchParams(location.search).get('styleguide') === '1' && allowedRoute('styleguide')) route = { view: 'styleguide', id: '', tab: '' };
     shell.hidden = false;
     loginScreen.hidden = true;
-    syncBackground();
+    applyAppearance();
     refresh('', true);
+    view.classList.add('is-entering');
+    setTimeout(() => view.classList.remove('is-entering'), 700);
     window.dispatchEvent(new Event('bow:workspace-ready'));
     clearInterval(timer);
     timer = setInterval(poll, 5000);
@@ -697,6 +756,7 @@ const BowApp = (() => {
     S.logout();
     window.dispatchEvent(new Event('bow:logout'));
     db = D.blank();
+    applyAppearance();
     view.textContent = '';
     sidebar.textContent = '';
     topbar.textContent = '';
@@ -724,6 +784,11 @@ const BowApp = (() => {
   }
 
   handle('navigate', (_, name) => go(name));
+  handle('appearance', (_, value) => {
+    const [name, choice] = String(value).split(':');
+    if (name === 'theme' && ['light', 'dark', 'system'].includes(choice)) setAppearance('theme', choice);
+    if (name === 'density' && ['comfortable', 'compact'].includes(choice)) setAppearance('density', choice);
+  });
   handle('record-toggle', (_, __, button) => collapseSections([button.closest('[data-record-fold]')], button.getAttribute('aria-expanded') === 'true'));
   handle('collapse-nav', (_, __, button) => {
     navMode = !shell.classList.contains('is-compact');
@@ -743,6 +808,6 @@ const BowApp = (() => {
       ['lead-new', 'Oportunidade', 'funnel'], ['social-new', 'Conteúdo', 'image'], ...(S.hasFinance() ? [['income-new', 'Conta a receber', 'downLeft'], ['expense-new', 'Despesa', 'upRight']] : [])]
       .map(([action, label, icon]) => UI.action(action, label, icon)).join('')}</div>`, { drawer: false }));
 
-  return { start, register, handle, ref, go, refresh, refreshIndicators, save, canRemove, confirmDeletion, remove, toast, log, entry, actor, pref, setPref, collapseSections, accept, poll, owners, ownerStack, clientChoices, availableClientId, projectChoices, validateProject,
+  return { start, register, handle, ref, go, refresh, applyAppearance, themePref, resolvedTheme, refreshIndicators, save, canRemove, confirmDeletion, remove, toast, log, entry, actor, pref, setPref, collapseSections, accept, poll, owners, ownerStack, clientChoices, availableClientId, projectChoices, validateProject,
     get route() { return route; }, get busy() { return Boolean(mutating || S.writing); }, clientEditor(id) { return ref('client-edit')?.(id); } };
 })();

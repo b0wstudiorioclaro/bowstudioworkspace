@@ -23,7 +23,11 @@
       ${canImport ? U.action('migrate-device','Recuperar cache anterior','archive') : ''}</div>`;
     return U.page('Configurações',`<div class="stack">
       ${U.panel('Workspace',`<div class="stack"><div class="identity">${U.avatar(A.actor(),null,'large round')}<div><strong>${esc(A.actor())}</strong><small>${esc(S.local ? 'Dados neste navegador' : S.ROLES[user.role])}</small></div></div><div class="toolbar">${!S.local ? U.action('sync-now','Sincronizar agora','refresh') : ''}${S.isAdmin() && !S.local ? U.action('members-open','Gerenciar acessos','user') : ''}${!S.local ? U.action('logout','Sair','logout') : ''}</div></div>`)}
-      ${U.panel('Aparência',`<div class="toolbar"><label class="field"><span>Fonte dos títulos</span><select id="headingFont">${U.options([['satoshi','Satoshi'],['clash','Clash Display']], A.pref('heading-font','clash'))}</select></label></div>`)}
+      ${U.panel('Aparência',`<div class="appearance-grid">
+        <div class="field"><span id="themeLabel">Tema</span>${U.segmented('appearance',[['theme:system','Sistema','sidebar'],['theme:light','Claro','sun'],['theme:dark','Escuro','moon']],`theme:${A.themePref()}`,'Tema')}</div>
+        <div class="field"><span>Densidade das listas</span>${U.segmented('appearance',[['density:comfortable','Confortável'],['density:compact','Compacta']],`density:${A.pref('density','comfortable')}`,'Densidade das listas')}</div>
+        <label class="field"><span>Fonte dos títulos</span><select id="headingFont">${U.options([['clash','Clash Display'],['satoshi','Satoshi']], A.pref('heading-font','clash'))}</select></label>
+        ${S.isAdmin() ? `<div class="field"><span>Design system</span><a class="button" href="?${S.local ? 'local=1&amp;' : ''}styleguide=1">${U.icon('layers',17)}<span>Abrir styleguide</span></a></div>` : ''}</div>`)}
       ${U.panel('Meus dados',`<div class="stack"><div class="toolbar">${U.action('privacy-own','Acessar meus dados','user')}${S.isAdmin() && !S.local ? U.action('privacy-queue','Solicitações de privacidade','list') : ''}</div>${legalLinks}</div>`)}
       ${S.isAdmin() ? U.panel('Identidade do estúdio',`<div class="between"><p class="muted">Símbolo e assinatura usados na navegação e nos documentos.</p>${U.action('branding-edit','Editar identidade','edit')}</div>`) : ''}
       ${canImport || S.hasFinance() ? U.panel('Backup e migração',`<div class="stack"><p class="muted">Restaure um backup em um workspace vazio. Seus registros antigos permanecem na origem.</p>${tools}</div>`) : ''}
