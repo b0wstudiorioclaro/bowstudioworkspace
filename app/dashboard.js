@@ -23,7 +23,7 @@ const BowDashboard = (() => {
   }
 
   function metric(label, value, detail, icon, action, options = {}) {
-    const inside = `<span class="metric-head"><span>${esc(label)}</span><span class="metric-icon">${U.icon(icon, 17)}</span></span><strong>${esc(value)}</strong><small>${esc(detail)}</small>`;
+    const inside = `<span class="metric-head"><span>${esc(label)}</span></span><strong>${esc(value)}</strong><small>${esc(detail)}</small>`;
     return action ? `<button type="button" class="metric ${options.hero ? 'hero' : ''}" data-act="${action}" data-value="${esc(options.value || '')}">${inside}</button>` : `<div class="metric ${options.hero ? 'hero' : ''}">${inside}</div>`;
   }
 

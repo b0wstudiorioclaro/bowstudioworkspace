@@ -176,7 +176,7 @@ const BowBriefings = (() => {
         + U.input('Projeto', 'projectId', { choices: A.projectChoices(selectedClient), value: item.projectId, optional: true })
         + U.input('Prazo para resposta', 'expiresAt', { type: 'date', value: deadline, min: editing ? '' : D.nowDay() })
         + U.input('Título', 'title', { value: item.title, optional: true, span: true, hint: 'Se ficar em branco, o título usa os serviços e o nome do cliente.' })
-        + U.input('Mensagem para o cliente', 'message', { type: 'textarea', value: item.message ?? 'Olá! Este questionário ajuda a gente a entender o seu negócio antes de começar. Leva uns 10 minutos e você pode voltar depois: as respostas ficam salvas neste aparelho até o envio.', optional: true, span: true })
+        + U.input('Mensagem para o cliente', 'message', { type: 'textarea', value: item.message ?? 'Este questionário ajuda a gente a entender o seu negócio antes de começar. Leva uns 10 minutos e você pode voltar depois: as respostas ficam salvas neste aparelho até o envio.', optional: true, span: true })
         + U.input('Responsáveis', 'ownerIds', { type: 'multiple', choices: A.owners(), value: D.list(item.ownerIds), optional: true, span: true }),
       save: async (fields, data) => {
         const chosen = editing ? selected : F.normalizeTypes(data.getAll('types'));
@@ -226,7 +226,7 @@ const BowBriefings = (() => {
     if (!row) return;
     const url = linkFor(row);
     const client = D.clientOf(db, row);
-    const greeting = `Olá${client?.contact ? `, ${client.contact.split(' ')[0]}` : ''}! Preparamos o briefing de ${F.typesLabel(typesOf(row)).toLowerCase()} da ${row.client || 'sua empresa'}. Você responde por este link${row.expiresAt ? ` até ${prettyDate(row.expiresAt)}` : ''}: ${url}`;
+    const greeting = `Olá${client?.contact ? `, ${client.contact.split(' ')[0]}` : ''}. Preparamos o briefing de ${F.typesLabel(typesOf(row)).toLowerCase()} da ${row.client || 'sua empresa'}. Você responde por este link${row.expiresAt ? ` até ${prettyDate(row.expiresAt)}` : ''}: ${url}`;
     const phone = String(client?.phone || '').replace(/\D/g, '');
     const whatsapp = `https://wa.me/${phone ? (phone.length <= 11 ? `55${phone}` : phone) : ''}?text=${encodeURIComponent(greeting)}`;
     const mail = `mailto:${encodeURIComponent(client?.email || '')}?subject=${encodeURIComponent(`Briefing · ${row.title}`)}&body=${encodeURIComponent(greeting)}`;

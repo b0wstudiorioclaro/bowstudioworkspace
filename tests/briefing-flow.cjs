@@ -90,7 +90,7 @@ const shot = (page, name) => page.screenshot({ path: path.join(OUT, `${name}.png
   await phone.getByLabel('Seu nome').fill('Paula Ribeiro');
   await shot(phone, '06-publico-revisao');
   await phone.getByRole('button', { name: 'Enviar respostas' }).click();
-  await phone.waitForSelector('text=Respostas enviadas!');
+  await phone.waitForSelector('text=Respostas enviadas');
   await shot(phone, '07-publico-enviado');
   await phone.reload();
   await phone.waitForSelector('text=Briefing já enviado');

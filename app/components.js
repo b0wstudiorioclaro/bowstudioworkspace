@@ -144,7 +144,7 @@ const UI = (() => {
     return `<span class="avatar ${opts}" aria-hidden="true">${image ? `<img src="${esc(image)}" alt="" loading="lazy">` : esc(initials(name))}</span>`;
   };
 
-  const empty = (message, detail = '', symbol = 'box', call = '') => `<div class="empty-state"><span class="empty-icon">${icon(symbol, 20)}</span><strong>${esc(message)}</strong>${detail ? `<p>${esc(detail)}</p>` : ''}${call ? `<div class="empty-action">${call}</div>` : ''}</div>`;
+  const empty = (message, detail = '', symbol = 'box', call = '') => `<div class="empty-state"><span class="empty-icon">${icon(symbol, 20)}</span><strong>${esc(String(message).replace(/^([^.]+).$/, '$1'))}</strong>${detail ? `<p>${esc(detail)}</p>` : ''}${call ? `<div class="empty-action">${call}</div>` : ''}</div>`;
   const loading = label => `<div class="skeleton" role="status" aria-label="${esc(label)}"><span aria-hidden="true"></span><span aria-hidden="true"></span></div>`;
   const panel = (title, html, control = '', className = '') => `<section class="panel ${className}"><div class="panel-head"><h2>${esc(title)}</h2>${control}</div>${html}</section>`;
   function recordSection(title, html, { id, count, preference, lane = false, dropStatus = '' }) {

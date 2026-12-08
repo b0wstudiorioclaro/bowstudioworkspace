@@ -171,13 +171,13 @@ function openInvoiceGenerator(opts = {}){
   document.getElementById('invMethod').value = ['Pix','Transferência Bancária','Boleto Bancário','Cartão de Crédito'].includes(opts.method) ? opts.method : 'Pix';
   document.getElementById('invPixKey').value = defaultPix;
   document.getElementById('invStudioReceiver').value = defaultReceiver;
-  document.getElementById('invNotes').value = opts.notes || 'Agradecemos a parceria e confiança! Após a realização do pagamento, gentileza encaminhar o comprovante pelo WhatsApp.';
+  document.getElementById('invNotes').value = opts.notes || 'Agradecemos a parceria e a confiança. Após a realização do pagamento, gentileza encaminhar o comprovante pelo WhatsApp.';
   document.getElementById('invAutoRegisterCheck').checked = opts.autoRegister !== false;
 
   const clientLogoInput = document.getElementById('invClientLogoInput');
   if(clientLogoInput) clientLogoInput.value = '';
   document.getElementById('invClientLogoStatus').textContent = currentInvoiceClientLogo
-    ? '✓ Logo do cliente carregada! Envie outra caso queira trocar.'
+    ? 'Logo do cliente carregada Envie outra caso queira trocar.'
     : 'Selecione uma imagem para exibir a logo do cliente ao lado da BOW.';
 
   const bowLogoSrc = safeImage(db.brandSettings?.wordmarkData) || cachedDarkWordmarkPng || ('data:image/svg+xml;utf8,' + encodeURIComponent(DEFAULT_WORDMARK_DARK_SVG));
@@ -194,7 +194,7 @@ document.getElementById('invClientLogoInput').addEventListener('change', async e
     const res = await processMediaFile(file, 500);
     currentInvoiceClientLogo = safeImage(res.data);
     if (!currentInvoiceClientLogo) throw new Error('Formato de imagem incompatível.');
-    document.getElementById('invClientLogoStatus').textContent = `✓ Logo "${file.name}" aplicada!`;
+    document.getElementById('invClientLogoStatus').textContent = `Logo "${file.name}" aplicada`;
     if(currentInvoiceClientId){
       const c = (db.clients || []).find(x => String(x.id) === String(currentInvoiceClientId));
       if(c){ c.logoData = currentInvoiceClientLogo; await BowApp.save(null, { quiet: true }); }
