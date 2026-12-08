@@ -25,8 +25,7 @@ process.env.BOW_ROOT ||= path.resolve(__dirname, '..');
   await page.waitForSelector('[data-copy-source]');
   const [tab] = await Promise.all([context.waitForEvent('page'), dlg.getByRole('link', { name: 'Ver como o cliente' }).click()]);
   await tab.waitForSelector('#briefingForm', { timeout: 10000 });
-  assert.match(await tab.locator('.eyebrow').innerText(), /Padaria Aurora/);
-  assert.match(await tab.locator('h1').innerText(), /^Briefing de landing page$/);
+  assert.match(await tab.locator('h1').innerText(), /Padaria Aurora/);
   const link = await page.locator('[data-copy-source]').inputValue();
   await tab.close();
   await dlg.locator('[data-dismiss]').first().click();
@@ -40,7 +39,7 @@ process.env.BOW_ROOT ||= path.resolve(__dirname, '..');
   await client.getByLabel('O que será oferecido na página').fill('Encomendas de bolos.');
   await client.getByRole('button', { name: 'Continuar' }).click(); await client.getByRole('button', { name: 'Continuar' }).click();
   await client.getByLabel('Seu nome').fill('Marta Lima');
-  await client.getByRole('button', { name: 'Enviar respostas' }).click(); await client.waitForSelector('text=Respostas enviadas');
+  await client.getByRole('button', { name: 'Enviar respostas' }).click(); await client.waitForSelector('text=Respostas enviadas!');
   // 2. Apagar respostas reabre o link
   await page.reload(); await page.waitForSelector('#appShell:not([hidden])');
   await page.waitForFunction(() => document.querySelector('.briefing-summary')?.innerText.includes('Respondido'), null, { timeout: 10000 });

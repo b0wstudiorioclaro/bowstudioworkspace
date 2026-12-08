@@ -112,8 +112,8 @@
     app.setAttribute('aria-busy', 'false');
     app.innerHTML = `<section class="briefing-card briefing-intro">
         ${preview ? '<p class="preview-banner" role="note">Prévia da equipe: as respostas não são enviadas.</p>' : ''}
-        <p class="eyebrow">${esc(link.clientName || 'BØW Studio')}</p>
-        <h1 id="briefingTitle" tabindex="-1">Briefing de ${esc(F.typesLabel(types).toLowerCase())}</h1>
+        <p class="eyebrow">Briefing · ${esc(F.typesLabel(types))}</p>
+        <h1 id="briefingTitle" tabindex="-1">${esc(link.clientName ? `Olá, ${link.clientName}!` : link.title)}</h1>
         ${link.message ? `<p class="briefing-message">${esc(link.message)}</p>` : ''}
         ${link.expiresAt ? `<p class="muted">Responda até ${esc(new Date(`${link.expiresAt}T12:00:00`).toLocaleDateString('pt-BR'))}.</p>` : ''}
       </section>
@@ -253,7 +253,7 @@
       await submitAnswers({ answers, respondent: { name: respondent.name.slice(0, 160), email: respondent.email.slice(0, 200) } });
       store.remove(draftKey);
       store.set(sentKey, { sentAt: Date.now() });
-      state('Respostas enviadas', 'Obrigado. A equipe do B0W Studio já recebeu o briefing e entra em contato com os próximos passos.', 'done');
+      state('Respostas enviadas!', 'Obrigado. A equipe do B0W Studio já recebeu o briefing e entra em contato com os próximos passos.', 'done');
     } catch (error) {
       if (error.sent) { store.set(sentKey, { sentAt: Date.now() }); state('Este link não aceita mais respostas', error.message, 'closed'); return; }
       app.querySelector('#formError').textContent = error.message || 'Não foi possível enviar agora.';

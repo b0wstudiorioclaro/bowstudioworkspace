@@ -84,7 +84,7 @@ const BowApp = (() => {
     element.classList.toggle('error', error);
     element.textContent = '';
     const text = document.createElement('span');
-    text.textContent = String(message).replace(/^([^.!?]+).$/, '$1');
+    text.textContent = message;
     element.append(text);
     if (typeof undo === 'function') {
       const button = document.createElement('button');
