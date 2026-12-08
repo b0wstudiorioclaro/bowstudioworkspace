@@ -534,6 +534,13 @@ const BowStore = (() => {
     }
   }
 
+  async function removeBriefingResponse(token) {
+    member();
+    const path = tokenPath('briefingResponses', token);
+    if (local) await disk(all => { const next = { ...all }; delete next[token]; return next; }, 'briefingResponses');
+    else await compareAndSet(path, () => null);
+  }
+
   async function briefingResponses() {
     member();
     if (local) return await disk(null, 'briefingResponses') || {};
@@ -555,7 +562,7 @@ const BowStore = (() => {
 
   return { local, onDevice, ROLES, POLICY_VERSION, hasRecords, current, hasFinance, isAdmin, start, signIn, signInGoogle, googleClientId, resetPassword, signInLocal, register, sendVerification, checkAccess, requestAccess,
     logout, pull, save, migrate, legacyCloud, legacyDevice, members, accessRequests, setMember, myData, recordAcceptance, requestAccountDeletion, privacyRequests, agentsAvailable, askAgent,
-    publishBriefing, closeBriefing, removeBriefingPublic, briefingResponses, OWNER_EMAIL, isOwner,
+    publishBriefing, closeBriefing, removeBriefingPublic, removeBriefingResponse, briefingResponses, OWNER_EMAIL, isOwner,
     get access() { return accessStep && { step: accessStep, name: auth.name, email: auth.email, acceptedPolicies: auth.policyVersion === POLICY_VERSION }; },
     get writing() { return writing; }, get profile() { return profile; }, get state() { return state; } };
 })();

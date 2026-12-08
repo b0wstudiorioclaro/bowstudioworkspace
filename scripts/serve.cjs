@@ -32,7 +32,7 @@ http.createServer(async (request,response)=>{
       return;
     }
     const file = path.resolve(root,name);
-    const allowed = /^((?:index|termos|privacidade|cookies|briefing)\.html|pwa\.js|sw\.js|manifest\.json|firebase-config\.json|[^/]+\.png|(?:app|fonts|vendor)\/[^/]+|logos\/[^/]+\.svg)$/.test(name);
+    const allowed = /^([\w-]+\.html|pwa\.js|sw\.js|manifest\.json|firebase-config\.json|[^/]+\.png|(?:app|fonts|vendor)\/[^/]+|logos\/[^/]+\.svg)$/.test(name);
     if (!allowed || !file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
       response.writeHead(404).end('Arquivo indisponível.');
       return;

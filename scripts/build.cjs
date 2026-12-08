@@ -12,7 +12,7 @@ for (const match of (html + worker).matchAll(/(?:src="|href="|['"])\.\/([^"'?]+?
   if (!existsSync(pathTo(asset))) throw new Error('Arquivo referenciado ausente: ' + asset);
 }
 for (const file of ['manifest.json','database.rules.json','firebase-config.json']) JSON.parse(readFileSync(pathTo(file),'utf8'));
-const assets = ['index.html','briefing.html','termos.html','privacidade.html','cookies.html','app','fonts','logos','vendor','icon-five.png','icone-app-192.png','icone-app-512.png','icone-app.png','manifest.json','pwa.js','sw.js','firebase-config.json'];
+const assets = ['index.html','briefing.html','termos.html','privacidade.html','cookies.html','app','fonts','logos','vendor','icon-five.png','icone-app-192.png','icone-app-512.png','manifest.json','pwa.js','sw.js','firebase-config.json'];
 mkdirSync(pathTo('dist'),{recursive:true});
 for (const asset of assets) cpSync(pathTo(asset),pathTo('dist',asset),{recursive:true});
 console.log('Build estático validado em dist/');

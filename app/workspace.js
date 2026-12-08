@@ -180,7 +180,9 @@ const BowApp = (() => {
         const allowed = links.filter(([id]) => id !== 'settings');
         const open = compact || pref(`nav-${group}`, true) || allowed.some(([id]) => id === route.view);
         return `<details class="nav-group" data-group="${esc(group)}" ${open ? 'open' : ''}><summary>${esc(group)}${UI.icon('chevron', 14)}</summary>${allowed.map(link).join('')}</details>`;
-      }).join('')}</nav><div class="sidebar-foot">${link(['settings', 'Configurações', 'settings'])}</div>`;
+      }).join('')}</nav><div class="sidebar-foot">${link(['settings', 'Configurações', 'settings'])}
+        <div class="sidebar-user">${UI.avatar(actor(), '', 'round')}<div class="sidebar-user-copy"><strong>${esc(actor())}</strong><small>${esc(S.local ? 'Dados neste navegador' : S.ROLES[profile.role] || '')}</small></div>
+        ${UI.action('logout', 'Sair do workspace', 'logout', { iconOnly: true, className: 'ghost sidebar-logout' })}</div></div>`;
     const { label, dot } = notificationBadge();
     const mobileNav = UI.action('mobile-nav', 'Abrir navegação', 'menu', { iconOnly: true, className: 'mobile-toggle ghost' });
     const search = `<button type="button" class="button search-button" data-act="search" aria-keyshortcuts="Control+K Meta+K" title="Busca global">${UI.icon('search', 16)}<span>Buscar no workspace</span><kbd>Ctrl K</kbd></button>`;
@@ -800,8 +802,9 @@ const BowApp = (() => {
   handle('mobile-nav-close', closeMobile);
   handle('search', openSearch);
   handle('notifications', openNotifications);
-  handle('profile', () => UI.detail('Seu perfil', `<div class="stack"><div class="identity">${UI.avatar(actor(), '', 'large round')}<div><strong>${esc(actor())}</strong><small>${esc(S.local ? 'Armazenado neste navegador' : S.ROLES[S.profile.role])}</small><small>${esc(S.profile.email || '')}</small></div></div><div class="toolbar">${S.local ? '' : UI.action('logout', 'Sair', 'logout')}${UI.action('open-settings', 'Configurações', 'settings')}</div></div>`, { drawer: false }));
-  handle('logout', () => end());
+  handle('profile', () => UI.detail('Seu perfil', `<div class="stack"><div class="identity">${UI.avatar(actor(), '', 'large round')}<div><strong>${esc(actor())}</strong><small>${esc(S.local ? 'Armazenado neste navegador' : S.ROLES[S.profile.role])}</small><small>${esc(S.profile.email || '')}</small></div></div><div class="toolbar">${UI.action('open-settings', 'Configurações', 'settings')}${UI.action('logout', 'Sair do workspace', 'logout', { className: 'danger' })}</div></div>`, { drawer: false }));
+  // No workspace local não há sessão na nuvem: sair volta para a tela de acesso.
+  handle('logout', () => { if (S.local) { recordDialog.close(); location.assign(location.pathname); } else end(); });
   handle('open-settings', () => { recordDialog.close(); go('settings'); });
   handle('quick-add', () => UI.detail('Criar novo registro', `<div class="quick-grid">
     ${[['demand-new', 'Demanda', 'tasks'], ['project-new', 'Projeto', 'folder'], ['client-new', 'Cliente', 'clients'], ['briefing-new', 'Briefing', 'clipboard'], ['meeting-new', 'Reunião', 'calendar'],

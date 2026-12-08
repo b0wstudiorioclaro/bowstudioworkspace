@@ -76,7 +76,8 @@ const BowBriefings = (() => {
     return U.table(['Briefing', 'Serviços', 'Status', 'Enviado', 'Resposta', '<span class="sr-only">Ações</span>'], rows.map(row => [
       U.link('briefing-open', row.title, row.id, clientLabel(row)), chips(row), U.badge(statusOf(row)), when(row.sentAt),
       row.respondedAt ? when(row.respondedAt) : row.expiresAt ? `Até ${prettyDate(row.expiresAt)}` : '—',
-      row.closedAt || row.respondedAt ? '' : U.action('briefing-share', `Enviar ${row.title}`, 'send', { id: row.id, iconOnly: true, className: 'ghost' })
+      `<div class="toolbar row-actions">${row.closedAt || row.respondedAt ? '' : U.action('briefing-share', `Enviar ${row.title}`, 'send', { id: row.id, iconOnly: true, className: 'ghost' })}
+        ${A.canRemove('briefings') ? U.action('briefing-delete', `Excluir ${row.title}`, 'trash', { id: row.id, iconOnly: true, className: 'ghost' }) : ''}</div>`
     ]), U.empty('Nenhum briefing neste grupo.', '', 'clipboard'), 'Briefings');
   }
 
@@ -131,7 +132,8 @@ const BowBriefings = (() => {
         ${project ? '' : U.action('briefing-project', 'Criar projeto', 'folder', { id: row.id })}
         ${U.action('briefing-demands', 'Criar demandas iniciais', 'tasks', { id: row.id })}
         ${U.action('briefing-copy', 'Copiar respostas', 'copy', { id: row.id })}
-        ${row.reviewedAt ? U.action('briefing-review', 'Reabrir análise', 'refresh', { id: row.id, className: 'ghost' }) : U.action('briefing-review', 'Marcar como analisado', 'check', { id: row.id })}</div></section>`
+        ${row.reviewedAt ? U.action('briefing-review', 'Reabrir análise', 'refresh', { id: row.id, className: 'ghost' }) : U.action('briefing-review', 'Marcar como analisado', 'check', { id: row.id })}
+        ${U.action('briefing-clear', 'Apagar respostas', 'trash', { id: row.id, className: 'danger' })}</div></section>`
       : `<section class="panel">${U.empty(row.closedAt ? 'O link foi encerrado sem resposta.' : status === 'Expirado' ? 'O prazo de resposta terminou.' : 'Aguardando as respostas do cliente.',
         row.closedAt ? 'Reabra o link para receber as respostas.' : 'Reenvie o link ou confira as perguntas que o cliente vai ver.', 'hourglass',
         `<div class="toolbar">${row.closedAt ? U.action('briefing-reopen', 'Reabrir link', 'refresh', { id: row.id }) : U.action('briefing-share', 'Enviar link', 'send', { id: row.id, className: 'primary' })}
@@ -339,7 +341,25 @@ const BowBriefings = (() => {
     }, { button, impact: 'O link deixará de funcionar e as respostas do cliente serão apagadas. Projetos e demandas criados a partir dele continuam no workspace.' });
     if (!removed) return;
     await S.removeBriefingPublic(row.token).catch(() => A.toast('O briefing foi excluído, mas o link público não pôde ser removido agora.', true));
-    A.go('briefings');
+    if (responses) delete responses[row.token];
+    if (A.route.view === 'briefings' && A.route.id) A.go('briefings'); else A.refresh();
+  });
+  // Apaga só a resposta do cliente: o link volta a aceitar uma nova resposta.
+  A.handle('briefing-clear', async id => {
+    const row = record(id);
+    if (!row) throw new Error('Este briefing não está mais disponível.');
+    if (!await U.confirm('Apagar as respostas?', `As respostas enviadas por ${clientLabel(row)} serão apagadas e o link volta a aceitar uma nova resposta. Projetos e demandas já criados continuam no workspace.`, 'Apagar respostas')) return;
+    const expiresAt = row.expiresAt && row.expiresAt >= D.nowDay() ? row.expiresAt : D.shift(D.nowDay(), 7);
+    await S.removeBriefingResponse(row.token);
+    if (responses) delete responses[row.token];
+    await S.publishBriefing(row.token, { title: row.title, clientName: String(row.client || clientLabel(row)).slice(0, 160), types: typesOf(row).join(','), status: 'open',
+      message: row.message || '', createdAt: row.createdAt || new Date().toISOString(), expiresAt, expiresAtMs: Date.parse(`${expiresAt}T23:59:59-03:00`) });
+    await A.save(data => {
+      const current = D.editable(data.briefings, id);
+      delete current.respondedAt; delete current.reviewedAt; delete current.closedAt;
+      current.expiresAt = expiresAt;
+      A.log(data, `Apagou as respostas do briefing ${current.title}`, 'briefing-open', id);
+    }, { message: 'Respostas apagadas. O link aceita uma nova resposta.' });
   });
   A.handle('briefing-project', createProject);
   A.handle('briefing-demands', createDemands);
