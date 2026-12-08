@@ -1,0 +1,33 @@
+import type { ApprovalStatus, DisplayStatus, LeadStage, OrgRole, Priority, TransactionStatus, TransactionType } from '@/types';
+
+type Tone = 'neutral' | 'blue' | 'purple' | 'amber' | 'cyan' | 'green' | 'red' | 'orange';
+
+/** Status padronizados: o mesmo rótulo e tom em todos os módulos, nos dois temas. */
+export const STATUS: Record<DisplayStatus, { label: string; tone: Tone }> = {
+  pendente: { label: 'Pendente', tone: 'neutral' },
+  em_andamento: { label: 'Em andamento', tone: 'blue' },
+  concluido: { label: 'Concluído', tone: 'green' },
+  atrasado: { label: 'Atrasado', tone: 'red' },
+  pausado: { label: 'Pausado', tone: 'orange' },
+  esperando_material: { label: 'Esperando material', tone: 'cyan' },
+  esperando_retorno: { label: 'Esperando retorno', tone: 'purple' },
+  em_aprovacao: { label: 'Em aprovação', tone: 'amber' },
+  cancelado: { label: 'Cancelado', tone: 'neutral' }
+};
+export const WORK_STATUSES = ['pendente', 'em_andamento', 'esperando_material', 'esperando_retorno', 'em_aprovacao', 'pausado', 'concluido', 'cancelado'] as const;
+
+export const PRIORITY: Record<Priority, string> = { baixa: 'Baixa', normal: 'Normal', alta: 'Alta', urgente: 'Urgente' };
+export const ROLE: Record<OrgRole, string> = { owner: 'Owner', admin: 'Administrador', manager: 'Gestor', collaborator: 'Colaborador', client: 'Cliente' };
+export const ROLE_HINT: Record<OrgRole, string> = {
+  owner: 'Acesso completo, usuários, financeiro e configurações',
+  admin: 'Operação, clientes e projetos',
+  manager: 'Equipes, projetos e demandas',
+  collaborator: 'Vê e executa as demandas atribuídas',
+  client: 'Vê os próprios projetos e aprova materiais'
+};
+export const LEAD_STAGE: Record<LeadStage, string> = { novo: 'Novo lead', primeiro_contato: 'Primeiro contato', reuniao: 'Reunião agendada', diagnostico: 'Diagnóstico', proposta: 'Proposta enviada', negociacao: 'Negociação', fechado: 'Contrato fechado', perdido: 'Perdido' };
+export const TX_TYPE: Record<TransactionType, string> = { income: 'Receita', expense: 'Despesa', transfer_in: 'Entrada manual', transfer_out: 'Saída manual' };
+export const TX_STATUS: Record<TransactionStatus, { label: string; tone: Tone }> = { pending: { label: 'Pendente', tone: 'amber' }, paid: { label: 'Pago', tone: 'green' }, cancelled: { label: 'Cancelado', tone: 'neutral' } };
+export const APPROVAL: Record<ApprovalStatus, { label: string; tone: Tone }> = { pending: { label: 'Em aprovação', tone: 'amber' }, approved: { label: 'Aprovado', tone: 'green' }, changes_requested: { label: 'Ajustes pedidos', tone: 'orange' } };
+export const options = <T extends string>(map: Record<T, string | { label: string }>) =>
+  (Object.entries(map) as Array<[T, string | { label: string }]>).map(([value, item]) => ({ value, label: typeof item === 'string' ? item : item.label }));

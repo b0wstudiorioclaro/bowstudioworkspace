@@ -1,0 +1,421 @@
+// Cliente local: SQLite (sql.js) no navegador com a mesma interface do cliente Supabase usada pelas telas.
+// O arquivo do banco fica salvo no IndexedDB deste navegador.
+import initSqlJs, { type Database, type SqlValue } from 'sql.js';
+import { AUDITED, BOOL_COLUMNS, DDL, EMBED_KEYS, JSON_COLUMNS, PRIMARY_KEY, SCHEMA_VERSION } from '@/lib/local/schema';
+
+type Row = Record<string, unknown>;
+interface Result<T = unknown> { data: T | null; error: LocalError | null; count?: number | null }
+class LocalError extends Error { constructor(message: string, public code = '') { super(message); } }
+
+const now = () => new Date().toISOString();
+const uuid = () => crypto.randomUUID();
+const token = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const SESSION_KEY = 'bow-local-session';
+const DB_NAME = 'bow-sqlite', STORE = 'files', FILE = 'bow.sqlite';
+
+// Persistência do arquivo SQLite no IndexedDB ------------------------------------------
+function idb<T>(mode: IDBTransactionMode, action: (store: IDBObjectStore) => IDBRequest): Promise<T | undefined> {
+  if (typeof indexedDB === 'undefined') return Promise.resolve(undefined);
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(DB_NAME, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(STORE);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const request = action(open.result.transaction(STORE, mode).objectStore(STORE));
+      request.onsuccess = () => { resolve(request.result as T); open.result.close(); };
+      request.onerror = () => { reject(request.error); open.result.close(); };
+    };
+  });
+}
+
+// Senhas: PBKDF2-SHA256 com sal aleatório (Web Crypto nativo).
+async function hashPassword(password: string, salt: string) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 210000 }, key, 256);
+  return btoa(String.fromCharCode(...new Uint8Array(bits)));
+}
+
+export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Array } = {}) {
+  let db: Database;
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  const listeners = new Map<string, Set<() => void>>();
+  const authListeners = new Set<(event: string, session: unknown) => void>();
+  const files = new Map<string, string>();
+  const broadcast = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('bow-local-db') : null;
+
+  const sqlConfig = () => (options.wasmUrl ? { locateFile: () => options.wasmUrl! } : undefined) as Parameters<typeof initSqlJs>[0];
+
+  async function boot() {
+    const SQL = await initSqlJs(sqlConfig());
+    const saved = options.initial || await idb<Uint8Array>('readonly', store => store.get(FILE)).catch(() => undefined);
+    db = saved ? new SQL.Database(saved) : new SQL.Database();
+    db.exec(DDL);
+    if (!one('SELECT value FROM meta WHERE key = ?', ['seeded'])) await seed();
+    db.run('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', ['schema', String(SCHEMA_VERSION)]);
+    for (const row of all('SELECT path, data_url FROM files')) files.set(String(row.path), String(row.data_url));
+    broadcast?.addEventListener('message', async event => {
+      // Outra aba gravou: recarrega o arquivo e avisa as telas.
+      const bytes = await idb<Uint8Array>('readonly', store => store.get(FILE));
+      if (bytes) { db.close(); db = new SQL.Database(bytes); db.exec('PRAGMA foreign_keys = ON'); }
+      for (const table of (event.data?.tables as string[]) || []) listeners.get(table)?.forEach(fn => fn());
+    });
+  }
+
+  const all = (sql: string, params: SqlValue[] = []): Row[] => {
+    const statement = db.prepare(sql);
+    statement.bind(params);
+    const rows: Row[] = [];
+    while (statement.step()) rows.push(statement.getAsObject());
+    statement.free();
+    return rows;
+  };
+  const one = (sql: string, params: SqlValue[] = []) => all(sql, params)[0];
+  let pendingTables = new Set<string>();
+  // Grava o arquivo no IndexedDB e avisa as outras abas.
+  const flush = async () => {
+    clearTimeout(saveTimer);
+    const tables = [...pendingTables];
+    pendingTables = new Set();
+    await idb('readwrite', store => store.put(db.export(), FILE));
+    broadcast?.postMessage({ tables });
+  };
+  const changed = (tables: string[]) => {
+    tables.forEach(table => pendingTables.add(table));
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { void flush(); }, 250);
+    for (const table of tables) listeners.get(table)?.forEach(fn => queueMicrotask(fn));
+  };
+  // Grava antes de fechar a aba para não perder a última alteração.
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', () => { if (pendingTables.size) void flush(); });
+
+  // Conversão de valores entre o app e o SQLite.
+  const columnsOf = (table: string) => all(`PRAGMA table_info(${table})`).map(row => String(row.name));
+  const toSql = (table: string, column: string, value: unknown): SqlValue => {
+    if (value === undefined || value === null) return null;
+    if (JSON_COLUMNS[table]?.includes(column)) return JSON.stringify(value);
+    if (typeof value === 'boolean') return value ? 1 : 0;
+    if (typeof value === 'object') return JSON.stringify(value);
+    return value as SqlValue;
+  };
+  const fromSql = (table: string, row: Row) => {
+    for (const column of JSON_COLUMNS[table] || []) if (typeof row[column] === 'string') { try { row[column] = JSON.parse(row[column] as string); } catch { /* texto inválido fica como está */ } }
+    for (const column of BOOL_COLUMNS[table] || []) if (column in row) row[column] = Boolean(row[column]);
+    return row;
+  };
+  const sqlError = (error: unknown) => {
+    const message = error instanceof Error ? error.message : String(error);
+    if (message.includes('UNIQUE')) return new LocalError('Já existe um registro com estes dados.', '23505');
+    if (message.includes('FOREIGN KEY')) return new LocalError('Este registro está vinculado a outro e não pode ser alterado assim.', '23503');
+    if (message.includes('NOT NULL') || message.includes('CHECK')) return new LocalError('Preencha os campos obrigatórios com valores válidos.', '23514');
+    return new LocalError(message);
+  };
+
+  const session = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as { user: { id: string; email: string } } | null; } catch { return null; } };
+  const currentUser = () => session()?.user.id || null;
+  const audit = (table: string, action: string, row: Row) => {
+    if (!AUDITED.includes(table) || !row.organization_id) return;
+    db.run('INSERT INTO audit_logs (organization_id, user_id, action, entity_type, entity_id, summary) VALUES (?, ?, ?, ?, ?, ?)',
+      [String(row.organization_id), currentUser(), action, table, String(row.id ?? ''), String(row.title ?? row.name ?? row.description ?? row.company ?? row.email ?? '').slice(0, 200)]);
+  };
+  const notifyRoles = (org: string, roles: string[], title: string, message: string, link: string) => {
+    for (const member of all(`SELECT user_id FROM organization_members WHERE organization_id = ? AND status = 'active' AND role IN (${roles.map(() => '?').join(',')})`, [org, ...roles])) {
+      if (member.user_id === currentUser()) continue;
+      db.run('INSERT INTO notifications (id, organization_id, user_id, title, message, link) VALUES (?, ?, ?, ?, ?, ?)', [uuid(), org, String(member.user_id), title, message, link]);
+    }
+  };
+
+  async function seed() {
+    // Primeiro acesso: usuário admin (senha admin) como owner da organização BØW Studio.
+    const userId = uuid(), orgId = uuid(), salt = token();
+    db.run('INSERT INTO users (id, email, username, password_hash, salt) VALUES (?, ?, ?, ?, ?)', [userId, 'admin@local', 'admin', await hashPassword('admin', salt), salt]);
+    db.run('INSERT INTO profiles (id, full_name) VALUES (?, ?)', [userId, 'Admin']);
+    db.run('INSERT INTO organizations (id, name) VALUES (?, ?)', [orgId, 'BØW Studio']);
+    db.run('INSERT INTO organization_members (id, organization_id, user_id, role, can_view_finance) VALUES (?, ?, ?, ?, 1)', [uuid(), orgId, userId, 'owner']);
+    db.run('INSERT INTO team_members (id, organization_id, user_id, name, role_title) VALUES (?, ?, ?, ?, ?)', [uuid(), orgId, userId, 'Admin', 'Owner']);
+    db.run('INSERT INTO finance_settings (organization_id) VALUES (?)', [orgId]);
+    db.run("INSERT INTO meta (key, value) VALUES ('seeded', ?)", [now()]);
+    changed([]);
+  }
+
+  const ready = boot();
+
+  // Construtor de consultas no formato do supabase-js ------------------------------------------
+  class Query<T = Row[]> implements PromiseLike<Result<T>> {
+    private filters: Array<[string, SqlValue | undefined, string]> = [];
+    private sort: Array<[string, boolean]> = [];
+    private max?: number;
+    private columns = '*';
+    private mode: 'select' | 'insert' | 'update' | 'delete' | 'upsert' = 'select';
+    private payload: Row[] = [];
+    private conflict = '';
+    private returning = false;
+    private shape: 'many' | 'single' | 'maybe' = 'many';
+    private countOnly = false;
+    constructor(private table: string) {}
+
+    select(columns = '*', opts: { count?: string; head?: boolean } = {}) { this.columns = columns; if (this.mode !== 'select') this.returning = true; if (opts.head) this.countOnly = true; return this; }
+    insert(values: Row | Row[]) { this.mode = 'insert'; this.payload = Array.isArray(values) ? values : [values]; return this; }
+    upsert(values: Row | Row[], opts: { onConflict?: string } = {}) { this.mode = 'upsert'; this.payload = Array.isArray(values) ? values : [values]; this.conflict = opts.onConflict || PRIMARY_KEY[this.table] || 'id'; return this; }
+    update(values: Row) { this.mode = 'update'; this.payload = [values]; return this; }
+    delete() { this.mode = 'delete'; return this; }
+    eq(column: string, value: unknown) { this.filters.push([column, toSql(this.table, column, value), '=']); return this; }
+    is(column: string, _value: null) { this.filters.push([column, undefined, 'IS NULL']); return this; }
+    not(column: string, _op: string, _value: null) { this.filters.push([column, undefined, 'IS NOT NULL']); return this; }
+    order(column: string, opts: { ascending?: boolean } = {}) { this.sort.push([column, opts.ascending ?? true]); return this; }
+    limit(count: number) { this.max = count; return this; }
+    single() { this.shape = 'single'; return this as unknown as Query<Row>; }
+    maybeSingle() { this.shape = 'maybe'; return this as unknown as Query<Row | null>; }
+
+    private where() {
+      const valid = new Set(columnsOf(this.table));
+      const parts = this.filters.filter(([column]) => valid.has(column)).map(([column, , op]) => op === '=' ? `"${column}" = ?` : `"${column}" ${op}`);
+      return { sql: parts.length ? ` WHERE ${parts.join(' AND ')}` : '', params: this.filters.filter(([column, , op]) => valid.has(column) && op === '=').map(([, value]) => value as SqlValue) };
+    }
+    private project(rows: Row[]) {
+      const parts = this.columns.split(/,(?![^(]*\))/).map(part => part.trim()).filter(Boolean);
+      return rows.map(raw => {
+        const row = fromSql(this.table, { ...raw });
+        if (parts.includes('*') && parts.length === 1) return row;
+        const out: Row = parts.includes('*') ? { ...row } : {};
+        for (const part of parts) {
+          const embed = /^(\w+):(\w+)\(([^)]*)\)$/.exec(part);
+          if (embed) {
+            const [, alias, target, cols] = embed;
+            const key = EMBED_KEYS[target];
+            const found = key && row[key] ? one(`SELECT * FROM ${target} WHERE id = ?`, [row[key] as SqlValue]) : undefined;
+            out[alias] = found ? Object.fromEntries(Object.entries(fromSql(target, found)).filter(([name]) => cols.split(',').map(item => item.trim()).includes(name) || cols.trim() === '*')) : null;
+            continue;
+          }
+          const alias = /^(\w+):(\w+)$/.exec(part);
+          if (alias) { out[alias[1]] = row[alias[2]]; continue; }
+          if (part !== '*') out[part] = row[part];
+        }
+        return out;
+      });
+    }
+    private finish(rows: Row[]): Result<T> {
+      if (this.shape === 'single') return rows.length === 1 ? { data: rows[0] as T, error: null } : { data: null, error: new LocalError(rows.length ? 'Mais de um registro encontrado.' : 'Registro não encontrado.', 'PGRST116') };
+      if (this.shape === 'maybe') return { data: (rows[0] ?? null) as T, error: null };
+      return { data: rows as T, error: null, count: rows.length };
+    }
+
+    async run(): Promise<Result<T>> {
+      await ready;
+      try {
+        const table = this.table;
+        const valid = new Set(columnsOf(table));
+        if (!valid.size) return { data: null, error: new LocalError(`Tabela ${table} não existe.`) };
+        const key = PRIMARY_KEY[table] || 'id';
+        if (this.mode === 'select') {
+          const { sql, params } = this.where();
+          if (this.countOnly) return { data: null, error: null, count: Number(one(`SELECT COUNT(*) AS n FROM ${table}${sql}`, params)?.n || 0) };
+          const order = this.sort.filter(([column]) => valid.has(column)).map(([column, asc]) => `"${column}" IS NULL, "${column}" ${asc ? 'ASC' : 'DESC'}`).join(', ');
+          return this.finish(this.project(all(`SELECT * FROM ${table}${sql}${order ? ` ORDER BY ${order}` : ''}${this.max ? ` LIMIT ${Math.floor(this.max)}` : ''}`, params)));
+        }
+        const written: Row[] = [];
+        db.exec('BEGIN');
+        try {
+          if (this.mode === 'insert' || this.mode === 'upsert') {
+            for (const input of this.payload) {
+              const row: Row = { ...input };
+              if (valid.has('id') && !row.id && key === 'id') row.id = uuid();
+              if (table === 'briefings' && !row.token) row.token = token();
+              if (table === 'invitations') { row.token ||= uuid(); row.expires_at ||= new Date(Date.now() + 14 * 864e5).toISOString(); }
+              const cols = Object.keys(row).filter(column => valid.has(column) && row[column] !== undefined);
+              const values = cols.map(column => toSql(table, column, row[column]));
+              let sql = `INSERT INTO ${table} (${cols.map(column => `"${column}"`).join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`;
+              if (this.mode === 'upsert') {
+                const conflictCols = this.conflict.split(',').map(item => item.trim());
+                const updates = cols.filter(column => !conflictCols.includes(column) && column !== 'id').map(column => `"${column}" = excluded."${column}"`);
+                if (valid.has('updated_at')) updates.push(`updated_at = '${now()}'`);
+                sql += ` ON CONFLICT (${conflictCols.map(column => `"${column}"`).join(', ')}) DO ${updates.length ? `UPDATE SET ${updates.join(', ')}` : 'NOTHING'}`;
+              }
+              db.run(sql, values);
+              const conflictCols = (this.mode === 'upsert' ? this.conflict : key).split(',').map(item => item.trim());
+              const saved = one(`SELECT * FROM ${table} WHERE ${conflictCols.map(column => `"${column}" IS ?`).join(' AND ')}`, conflictCols.map(column => toSql(table, column, row[column])));
+              if (saved) { written.push(saved); audit(table, this.mode === 'insert' ? 'insert' : 'update', saved); }
+            }
+          } else {
+            const { sql, params } = this.where();
+            if (!sql) throw new LocalError('Operação sem filtro bloqueada.');
+            const targets = all(`SELECT * FROM ${table}${sql}`, params);
+            if (this.mode === 'update') {
+              const values = { ...this.payload[0] };
+              if (valid.has('updated_at')) values.updated_at = now();
+              const cols = Object.keys(values).filter(column => valid.has(column) && column !== key);
+              if (cols.length) db.run(`UPDATE ${table} SET ${cols.map(column => `"${column}" = ?`).join(', ')}${sql}`, [...cols.map(column => toSql(table, column, values[column])), ...params]);
+              for (const target of targets) { const saved = one(`SELECT * FROM ${table} WHERE "${key}" = ?`, [target[key] as SqlValue]); if (saved) { written.push(saved); audit(table, 'update', saved); } }
+            } else {
+              db.run(`DELETE FROM ${table}${sql}`, params);
+              for (const target of targets) audit(table, 'delete', target);
+              written.push(...targets);
+            }
+          }
+          db.exec('COMMIT');
+        } catch (error) { db.exec('ROLLBACK'); throw error; }
+        changed([table, 'audit_logs', 'notifications']);
+        return this.returning || this.shape !== 'many' ? this.finish(this.project(written)) : { data: null, error: null };
+      } catch (error) { return { data: null, error: error instanceof LocalError ? error : sqlError(error) }; }
+    }
+    then<A = Result<T>, B = never>(resolve?: ((value: Result<T>) => A | PromiseLike<A>) | null, reject?: ((reason: unknown) => B | PromiseLike<B>) | null) { return this.run().then(resolve, reject); }
+  }
+
+  // Funções do banco (equivalentes às RPCs do Supabase) -------------------------------------------
+  const rpcs: Record<string, (args: Row) => unknown> = {
+    create_organization: ({ org_name }) => {
+      const user = currentUser(); if (!user) throw new LocalError('Entre para criar a organização.');
+      const id = uuid(); const person = one('SELECT full_name FROM profiles WHERE id = ?', [user])?.full_name || 'Owner';
+      db.run('INSERT INTO organizations (id, name) VALUES (?, ?)', [id, String(org_name).trim()]);
+      db.run("INSERT INTO organization_members (id, organization_id, user_id, role, can_view_finance) VALUES (?, ?, ?, 'owner', 1)", [uuid(), id, user]);
+      db.run("INSERT INTO team_members (id, organization_id, user_id, name, role_title) VALUES (?, ?, ?, ?, 'Owner')", [uuid(), id, user, String(person)]);
+      db.run('INSERT INTO finance_settings (organization_id) VALUES (?)', [id]);
+      return id;
+    },
+    get_invitation: ({ invite_token }) => {
+      const row = one('SELECT i.email, i.role, i.expires_at, i.accepted_at, o.name AS organization FROM invitations i JOIN organizations o ON o.id = i.organization_id WHERE i.token = ?', [String(invite_token)]);
+      return row ? { email: row.email, role: row.role, organization: row.organization, expired: String(row.expires_at) <= now(), accepted: Boolean(row.accepted_at) } : null;
+    },
+    accept_invitation: ({ invite_token }) => {
+      const user = currentUser(); const invite = one('SELECT * FROM invitations WHERE token = ? AND accepted_at IS NULL', [String(invite_token)]);
+      if (!user || !invite) throw new LocalError('Convite inválido ou expirado.');
+      db.run('INSERT OR IGNORE INTO organization_members (id, organization_id, user_id, role, client_id, can_view_finance) VALUES (?, ?, ?, ?, ?, ?)', [uuid(), String(invite.organization_id), user, String(invite.role), invite.client_id as SqlValue, Number(invite.can_view_finance)]);
+      db.run('UPDATE invitations SET accepted_at = ? WHERE id = ?', [now(), String(invite.id)]);
+      return invite.organization_id;
+    },
+    get_public_briefing: ({ briefing_token }) => {
+      const row = one('SELECT b.*, o.name AS organization, (SELECT COUNT(*) FROM briefing_responses r WHERE r.briefing_id = b.id) AS answered FROM briefings b JOIN organizations o ON o.id = b.organization_id WHERE b.token = ?', [String(briefing_token)]);
+      if (!row) return null;
+      const today = new Date().toISOString().slice(0, 10);
+      return { title: row.title, client_name: row.client_name, types: JSON.parse(String(row.types)), message: row.message, expires_at: row.expires_at, organization: row.organization,
+        state: row.closed_at ? 'closed' : Number(row.answered) ? 'answered' : row.expires_at && String(row.expires_at) < today ? 'expired' : 'open' };
+    },
+    submit_briefing_response: ({ briefing_token, response_answers, name, email }) => {
+      const briefing = one('SELECT * FROM briefings WHERE token = ?', [String(briefing_token)]);
+      if (!briefing) throw new LocalError('Briefing não encontrado.');
+      if (briefing.closed_at || (briefing.expires_at && String(briefing.expires_at) < new Date().toISOString().slice(0, 10))) throw new LocalError('Este briefing não aceita mais respostas.', '42501');
+      if (one('SELECT id FROM briefing_responses WHERE briefing_id = ?', [String(briefing.id)])) throw new LocalError('Este briefing já foi respondido.', '23505');
+      db.run('INSERT INTO briefing_responses (id, briefing_id, organization_id, answers, respondent_name, respondent_email) VALUES (?, ?, ?, ?, ?, ?)', [uuid(), String(briefing.id), String(briefing.organization_id), JSON.stringify(response_answers), (name as string) || null, (email as string) || null]);
+      db.run('UPDATE briefings SET responded_at = ? WHERE id = ?', [now(), String(briefing.id)]);
+      notifyRoles(String(briefing.organization_id), ['owner', 'admin', 'manager'], 'Briefing respondido', String(briefing.title), `/briefings/${briefing.id}`);
+      return null;
+    },
+    local_create_user: async ({ organization_id, email, full_name, password, role, client_id, can_view_finance }) => {
+      if (!currentUser() || one("SELECT role FROM organization_members WHERE organization_id = ? AND user_id = ? AND role = 'owner'", [String(organization_id), currentUser()]) === undefined) throw new LocalError('Somente o owner cria acessos.', '42501');
+      const id = uuid(), salt = token(), login = String(email).trim().toLowerCase();
+      db.run('INSERT INTO users (id, email, username, password_hash, salt) VALUES (?, ?, ?, ?, ?)', [id, login.includes('@') ? login : `${login}@local`, login.includes('@') ? null : login, await hashPassword(String(password), salt), salt]);
+      db.run('INSERT INTO profiles (id, full_name) VALUES (?, ?)', [id, String(full_name)]);
+      db.run('INSERT INTO organization_members (id, organization_id, user_id, role, client_id, can_view_finance) VALUES (?, ?, ?, ?, ?, ?)', [uuid(), String(organization_id), id, String(role), (client_id as string) || null, can_view_finance ? 1 : 0]);
+      if (role !== 'client') db.run('INSERT INTO team_members (id, organization_id, user_id, name) VALUES (?, ?, ?, ?)', [uuid(), String(organization_id), id, String(full_name)]);
+      return id;
+    },
+    local_reset_password: async ({ organization_id, user_id, password }) => {
+      if (one("SELECT role FROM organization_members WHERE organization_id = ? AND user_id = ? AND role = 'owner'", [String(organization_id), currentUser()]) === undefined) throw new LocalError('Somente o owner redefine senhas.', '42501');
+      const salt = token();
+      db.run('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?', [await hashPassword(String(password), salt), salt, String(user_id)]);
+      return null;
+    }
+  };
+
+  const setSession = (user: { id: string; email: string } | null, event: string) => {
+    const value = user ? { user, access_token: 'local', expires_at: Math.floor(Date.now() / 1000) + 86400 * 30 } : null;
+    try { if (value) localStorage.setItem(SESSION_KEY, JSON.stringify(value)); else localStorage.removeItem(SESSION_KEY); } catch { /* navegação privada */ }
+    authListeners.forEach(fn => fn(event, value));
+    return value;
+  };
+
+  const client = {
+    local: true as const,
+    from: (table: string) => new Query(table),
+    rpc: async (name: string, args: Row = {}): Promise<Result> => {
+      await ready;
+      if (!rpcs[name]) return { data: null, error: new LocalError(`Função ${name} indisponível no modo local.`) };
+      // Funções com hash de senha são assíncronas: rodam sem transação aberta para não travar outras consultas.
+      const transactional = !['local_create_user', 'local_reset_password'].includes(name);
+      try {
+        if (transactional) db.exec('BEGIN');
+        const data = await rpcs[name](args);
+        if (transactional) db.exec('COMMIT');
+        changed(['organizations', 'organization_members', 'team_members', 'briefings', 'briefing_responses', 'notifications', 'invitations', 'users']);
+        await flush();
+        return { data: data ?? null, error: null };
+      } catch (error) { if (transactional) { try { db.exec('ROLLBACK'); } catch { /* já encerrada */ } } return { data: null, error: error instanceof LocalError ? error : sqlError(error) }; }
+    },
+    channel: (name: string) => {
+      const subscriptions: Array<[string, () => void]> = [];
+      const channel = {
+        name,
+        on: (_type: string, filter: { table: string }, callback: () => void) => { subscriptions.push([filter.table, callback]); return channel; },
+        subscribe: () => { for (const [table, callback] of subscriptions) { if (!listeners.has(table)) listeners.set(table, new Set()); listeners.get(table)!.add(callback); } return channel; },
+        unsubscribe: () => { for (const [table, callback] of subscriptions) listeners.get(table)?.delete(callback); }
+      };
+      return channel;
+    },
+    removeChannel: async (channel: { unsubscribe: () => void }) => { channel.unsubscribe(); return 'ok'; },
+    auth: {
+      getSession: async () => { await ready; const value = session(); const exists = value && one('SELECT id FROM users WHERE id = ?', [value.user.id]); return { data: { session: exists ? value : null }, error: null }; },
+      getUser: async () => ({ data: { user: session()?.user ?? null }, error: null }),
+      onAuthStateChange: (callback: (event: string, session: unknown) => void) => { authListeners.add(callback); return { data: { subscription: { unsubscribe: () => authListeners.delete(callback) } } }; },
+      signInWithPassword: async ({ email, password }: { email: string; password: string }) => {
+        await ready;
+        const login = email.trim().toLowerCase();
+        const user = one('SELECT * FROM users WHERE email = ? OR username = ?', [login, login]);
+        if (!user || await hashPassword(password, String(user.salt)) !== user.password_hash) return { data: { session: null, user: null }, error: new LocalError('Invalid login credentials') };
+        const value = setSession({ id: String(user.id), email: String(user.email) }, 'SIGNED_IN');
+        return { data: { session: value, user: value!.user }, error: null };
+      },
+      signUp: async ({ email, password, options: opts }: { email: string; password: string; options?: { data?: { full_name?: string } } }) => {
+        await ready;
+        const login = email.trim().toLowerCase();
+        const invites = all('SELECT * FROM invitations WHERE lower(email) = ? AND accepted_at IS NULL', [login]);
+        if (!invites.length) return { data: { user: null, session: null }, error: new LocalError('Cadastro disponível apenas por convite.', '42501') };
+        if (one('SELECT id FROM users WHERE email = ?', [login])) return { data: { user: null, session: null }, error: new LocalError('User already registered') };
+        const id = uuid(), salt = token();
+        db.run('INSERT INTO users (id, email, password_hash, salt) VALUES (?, ?, ?, ?)', [id, login, await hashPassword(password, salt), salt]);
+        db.run('INSERT INTO profiles (id, full_name) VALUES (?, ?)', [id, opts?.data?.full_name || login.split('@')[0]]);
+        for (const invite of invites) {
+          db.run('INSERT OR IGNORE INTO organization_members (id, organization_id, user_id, role, client_id, can_view_finance) VALUES (?, ?, ?, ?, ?, ?)', [uuid(), String(invite.organization_id), id, String(invite.role), invite.client_id as SqlValue, Number(invite.can_view_finance)]);
+          db.run('UPDATE invitations SET accepted_at = ? WHERE id = ?', [now(), String(invite.id)]);
+        }
+        changed(['users']);
+        const value = setSession({ id, email: login }, 'SIGNED_IN');
+        return { data: { user: value!.user, session: value }, error: null };
+      },
+      signOut: async () => { setSession(null, 'SIGNED_OUT'); return { error: null }; },
+      resetPasswordForEmail: async () => ({ data: null, error: new LocalError('No modo local não há envio de e-mail. Peça ao owner para redefinir sua senha em Configurações → Equipe e acessos.') }),
+      updateUser: async ({ password }: { password?: string }) => {
+        const user = currentUser();
+        if (!user) return { data: { user: null }, error: new LocalError('Entre novamente.') };
+        if (password) { const salt = token(); db.run('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?', [await hashPassword(password, salt), salt, user]); changed(['users']); }
+        return { data: { user: session()?.user ?? null }, error: null };
+      }
+    },
+    storage: {
+      from: (bucket: string) => ({
+        upload: async (path: string, file: Blob) => {
+          await ready;
+          const dataUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(reader.error); reader.readAsDataURL(file); });
+          db.run('INSERT OR REPLACE INTO files (path, bucket, data_url) VALUES (?, ?, ?)', [`${bucket}/${path}`, bucket, dataUrl]);
+          files.set(`${bucket}/${path}`, dataUrl);
+          changed(['files']);
+          return { data: { path }, error: null };
+        },
+        getPublicUrl: (path: string) => ({ data: { publicUrl: files.get(`${bucket}/${path}`) || '' } })
+      })
+    },
+    /** Arquivo .sqlite completo, para backup ou para levar a outro computador. */
+    exportDatabase: async () => { await ready; return db.export(); },
+    importDatabase: async (bytes: Uint8Array) => {
+      await ready;
+      const SQL = await initSqlJs(sqlConfig());
+      const next = new SQL.Database(bytes);
+      if (!next.exec("SELECT name FROM sqlite_master WHERE name = 'organizations'").length) throw new LocalError('Este arquivo não é um banco do BØW Studio.');
+      db.close(); db = next; db.exec(DDL);
+      await idb('readwrite', store => store.put(db.export(), FILE));
+      broadcast?.postMessage({ tables: [] });
+    },
+    ready
+  };
+  return client;
+}
+
+export type LocalClient = ReturnType<typeof createLocalClient>;

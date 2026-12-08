@@ -1,0 +1,134 @@
+// Fluxo completo no modo local (SQLite no navegador). Uso: npm run build && npx vite preview --port 4300, depois node tests/e2e/local-mode.mjs
+// Requer o Playwright (npx playwright install chromium) ou BOW_CHROME apontando para um Chromium.
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { chromium } from 'playwright';
+
+const BASE = process.env.BOW_TEST_URL || 'http://127.0.0.1:4300/';
+const OUT = 'artifacts/v2';
+mkdirSync(OUT, { recursive: true });
+const browser = await chromium.launch(process.env.BOW_CHROME ? { executablePath: process.env.BOW_CHROME } : {});
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR' });
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', error => errors.push(error.message));
+page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
+const shot = name => page.screenshot({ path: `${OUT}/${name}.png` });
+const step = async (name, fn) => { await fn(); console.log(`✔ ${name}`); };
+
+await page.goto(BASE);
+await page.waitForSelector('#auth-title');
+await shot('01-login');
+
+await step('senha errada mostra erro claro', async () => {
+  await page.getByLabel('Usuário ou e-mail').fill('admin');
+  await page.getByLabel('Senha', { exact: true }).fill('errada');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.getByText('Usuário ou senha incorretos.').waitFor();
+});
+await step('login admin / admin', async () => {
+  await page.getByLabel('Senha', { exact: true }).fill('admin');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.waitForSelector('text=Visão geral');
+  await page.getByRole('heading', { level: 1 }).waitFor();
+  await shot('02-visao-geral');
+});
+await step('cadastra cliente', async () => {
+  await page.getByRole('link', { name: 'Clientes' }).click();
+  await page.getByRole('button', { name: 'Novo cliente' }).click();
+  await page.getByLabel('Nome *').fill('Clínica Norte');
+  await page.getByLabel('WhatsApp').fill('19999990000');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.getByText('Clínica Norte').first().waitFor();
+});
+await step('cadastra projeto vinculado', async () => {
+  await page.getByRole('link', { name: 'Projetos' }).click();
+  await page.getByRole('button', { name: 'Novo projeto' }).click();
+  await page.getByLabel('Nome do projeto *').fill('Landing page Clínica Norte');
+  await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Clínica Norte' });
+  await page.getByLabel('Status *').selectOption({ label: 'Em andamento' });
+  await page.getByLabel('Prioridade *').selectOption({ label: 'Alta' });
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.getByText('Landing page Clínica Norte').first().waitFor();
+});
+await step('cria demanda atrasada e muda o status', async () => {
+  await page.getByRole('link', { name: 'Demandas' }).click();
+  await page.getByRole('button', { name: 'Nova demanda' }).click();
+  await page.getByLabel('Título *').fill('Wireframe da landing');
+  await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Clínica Norte' });
+  await page.getByLabel('Projeto', { exact: true }).selectOption({ label: 'Landing page Clínica Norte' });
+  await page.getByLabel('Prazo').fill('2026-01-10');
+  await page.getByLabel('Novo item do checklist').fill('Seções');
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.getByText('Wireframe da landing').first().waitFor();
+  await page.getByText('Atrasado').first().waitFor();
+  await page.getByLabel('Status de Wireframe da landing').selectOption({ label: 'Concluído' });
+  await page.getByText('Status atualizado').waitFor();
+  await shot('03-demandas');
+});
+await step('lançamento financeiro pendente fora do caixa real', async () => {
+  await page.getByRole('link', { name: 'Financeiro' }).first().click();
+  await page.getByRole('button', { name: 'Novo lançamento' }).click();
+  await page.getByLabel('Descrição *').fill('Landing page Clínica Norte');
+  await page.getByLabel('Valor (R$) *').fill('6500,50');
+  await page.getByRole('button', { name: 'Salvar' }).click();
+  await page.getByText('Lançamento criado').waitFor();
+  const kpis = await page.locator('.panel').first().innerText();
+  assert.match(kpis, /R\$\s0,00/);
+  await shot('04-financeiro');
+});
+let link;
+await step('briefing: gera link e o cliente responde', async () => {
+  await page.getByRole('link', { name: 'Briefings' }).click();
+  await page.getByRole('button', { name: /Landing page/ }).first().click();
+  await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Clínica Norte' });
+  await page.getByRole('button', { name: 'Gerar link' }).click();
+  link = await page.locator('input[readonly]').first().inputValue();
+  assert.match(link, /#\/b\/[\w-]{20,}/);
+  await page.keyboard.press('Escape');
+  const client = await context.newPage();
+  await client.goto(link);
+  await client.getByLabel('Nome da empresa ou marca').fill('Clínica Norte');
+  await client.getByLabel('O que a empresa faz e como começou').fill('Clínica odontológica familiar.');
+  await client.getByLabel('Responsável pelas aprovações').fill('Dra. Paula');
+  await client.getByRole('button', { name: 'Continuar' }).click();
+  await client.getByRole('radio', { name: 'Captar contatos (leads)' }).check();
+  await client.getByLabel('O que será oferecido na página').fill('Avaliação gratuita.');
+  await client.getByRole('button', { name: 'Continuar' }).click();
+  await client.getByRole('button', { name: 'Continuar' }).click();
+  await client.getByLabel('Seu nome').fill('Paula Ribeiro');
+  await client.getByRole('button', { name: 'Enviar respostas' }).click();
+  await client.getByText('Respostas enviadas').waitFor();
+  await client.close();
+});
+await step('dados continuam depois de recarregar', async () => {
+  await page.reload();
+  await page.getByRole('link', { name: 'Briefings' }).click();
+  await page.getByText('Respondido').first().waitFor();
+  await page.getByRole('link', { name: /Landing page · Clínica Norte/ }).click();
+  await page.getByText('Avaliação gratuita.').waitFor();
+  await shot('05-briefing-respondido');
+  await page.getByRole('link', { name: 'Notificações' }).first().click();
+});
+await step('tema claro e sair', async () => {
+  await page.getByRole('button', { name: 'Ativar modo claro' }).click();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), 'light');
+  await page.getByRole('link', { name: 'Visão geral', exact: true }).click();
+  await shot('06-tema-claro');
+  await page.getByRole('button', { name: 'Sair' }).first().click();
+  await page.waitForSelector('#auth-title');
+});
+await step('celular 390 px', async () => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel('Usuário ou e-mail').fill('admin');
+  await page.getByLabel('Senha', { exact: true }).fill('admin');
+  await page.getByRole('button', { name: 'Entrar' }).click();
+  await page.getByRole('button', { name: 'Abrir navegação' }).waitFor();
+  await shot('07-celular');
+});
+
+await browser.close();
+const real = errors.filter(text => !/favicon|ResizeObserver/.test(text));
+console.log(real.length ? `Erros de console:\n${real.join('\n')}` : 'Sem erros de console.');
+process.exitCode = real.length ? 1 : 0;

@@ -1,0 +1,45 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createLocalClient, type LocalClient } from '@/lib/local/client';
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+
+// Com as duas variáveis do Supabase, os dados ficam na nuvem (equipe compartilhada, RLS).
+// Sem elas, o app usa o SQLite local deste navegador, com login admin/admin no primeiro acesso.
+export const isSupabaseConfigured = Boolean(url && key && /^https:\/\/[\w-]+\.supabase\.co\/?$/.test(url) && !key.includes('xxxx'));
+export const isLocalMode = !isSupabaseConfigured;
+
+export const localClient: LocalClient | null = isLocalMode ? createLocalClient({ wasmUrl: `${import.meta.env.BASE_URL}sql-wasm.wasm` }) : null;
+
+// O cliente local implementa a mesma interface usada pelas telas (from, rpc, auth, storage, channel).
+export const supabase: SupabaseClient = localClient
+  ? (localClient as unknown as SupabaseClient)
+  : createClient(url!, key!, {
+    auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'bow-auth' }
+  });
+
+// Endereço de retorno dos e-mails de autenticação: a raiz do app, sem o hash.
+export const appUrl = () => `${window.location.origin}${window.location.pathname}`;
+
+const messages: Record<string, string> = {
+  'Invalid login credentials': 'Usuário ou senha incorretos.',
+  'Email not confirmed': 'Confirme seu e-mail pelo link que enviamos antes de entrar.',
+  'User already registered': 'Este e-mail já tem conta. Entre com sua senha.',
+  'Password should be at least 6 characters': 'A senha precisa ter pelo menos 8 caracteres.',
+  'New password should be different from the old password.': 'A nova senha precisa ser diferente da anterior.',
+  'Email rate limit exceeded': 'Muitos e-mails enviados. Aguarde alguns minutos.',
+  'For security purposes, you can only request this after': 'Por segurança, aguarde alguns segundos antes de pedir de novo.',
+  'Failed to fetch': 'Sem conexão com o servidor. Confira sua internet.',
+  'JWT expired': 'Sua sessão expirou. Entre novamente.'
+};
+
+/** Converte erros do banco em mensagens claras em português. */
+export function friendlyError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : String(error ?? '');
+  const code = typeof error === 'object' && error && 'code' in error ? String((error as { code: unknown }).code) : '';
+  for (const [needle, text] of Object.entries(messages)) if (raw.includes(needle)) return text;
+  if (raw.includes('row-level security')) return 'Seu perfil não tem permissão para esta ação.';
+  if (code === '23505' && !raw) return 'Já existe um registro com estes dados.';
+  if (code === '23503' && !raw) return 'Este registro está vinculado a outro e não pode ser alterado assim.';
+  return raw || 'Algo deu errado. Tente novamente.';
+}

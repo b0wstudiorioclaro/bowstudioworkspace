@@ -87,7 +87,8 @@ create table public.client_contracts (
 create table public.organization_members (
   id uuid primary key default gen_random_uuid(),
   organization_id uuid not null references public.organizations (id) on delete cascade,
-  user_id uuid not null references auth.users (id) on delete cascade,
+  -- Aponta para profiles (que acompanha auth.users) para a API poder trazer o nome junto.
+  user_id uuid not null references public.profiles (id) on delete cascade,
   role public.org_role not null default 'collaborator',
   status public.member_status not null default 'active',
   can_view_finance boolean not null default false,

@@ -1,0 +1,44 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { displayStatus, financeSummary, isOverdue, projectProgress } from '../../src/utils/domain.ts';
+
+const now = new Date('2026-12-08T15:00:00');
+const task = (extra: Record<string, unknown>) => ({ deadline: null, deadline_time: null, status: 'a_fazer', archived_at: null, ...extra }) as never;
+
+test('atraso vem do prazo, do horário e do status', () => {
+  assert.equal(isOverdue(task({ deadline: '2026-12-07' }), now), true);
+  assert.equal(isOverdue(task({ deadline: '2026-12-08', deadline_time: '14:00' }), now), true);
+  assert.equal(isOverdue(task({ deadline: '2026-12-08', deadline_time: '16:00' }), now), false);
+  assert.equal(isOverdue(task({ deadline: '2026-12-08' }), now), false);
+  assert.equal(isOverdue(task({ deadline: '2026-12-01', status: 'concluido' }), now), false);
+  assert.equal(isOverdue(task({ deadline: '2026-12-01', archived_at: '2026-12-02' }), now), false);
+  assert.equal(displayStatus(task({ deadline: '2000-01-01' })), 'atrasado');
+});
+
+test('progresso ignora demandas canceladas e arquivadas', () => {
+  const rows = [
+    { project_id: 'p', status: 'concluido', archived_at: null },
+    { project_id: 'p', status: 'a_fazer', archived_at: null },
+    { project_id: 'p', status: 'cancelado', archived_at: null },
+    { project_id: 'p', status: 'concluido', archived_at: '2026-01-01' },
+    { project_id: 'x', status: 'concluido', archived_at: null }
+  ] as never[];
+  assert.deepEqual(projectProgress({ id: 'p' }, rows), { done: 1, total: 2, percent: 50 });
+});
+
+test('conta pendente fica fora do caixa real e pró-labore conta uma vez', () => {
+  const row = (extra: Record<string, unknown>) => ({ type: 'income', status: 'paid', amount: 0, category: null, due_date: '2026-12-01', payment_date: '2026-12-01', ...extra }) as never;
+  const summary = financeSummary([
+    row({ amount: 1000.1 }),
+    row({ amount: 6500.5, status: 'pending' }),
+    row({ type: 'expense', amount: 300, category: 'Pró-labore' }),
+    row({ type: 'expense', amount: 200, status: 'pending' }),
+    row({ amount: 999, status: 'cancelled' })
+  ], '2026-12-01', '2026-12-31');
+  assert.equal(summary.balance, 700.1);
+  assert.equal(summary.receivable, 6500.5);
+  assert.equal(summary.payable, 200);
+  assert.equal(summary.projected, 7000.6);
+  assert.equal(summary.proLabore, 300);
+  assert.equal(summary.periodExpense, 300);
+});

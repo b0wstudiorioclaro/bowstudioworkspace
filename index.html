@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="pt-BR" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0c0c0e" />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta name="description" content="Workspace de gestão do BØW Studio: clientes, projetos, demandas, briefings e financeiro." />
+    <title>BØW Studio | Gestão</title>
+    <link rel="icon" href="./favicon.png" />
+    <link rel="apple-touch-icon" href="./icon-192.png" />
+    <script>
+      // Aplica o tema salvo antes da pintura, sem piscar.
+      try { var t = localStorage.getItem('bow-theme'); var l = t === 'light' || (t === 'system' && matchMedia('(prefers-color-scheme: light)').matches); document.documentElement.dataset.theme = l ? 'light' : 'dark'; } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <noscript>Ative o JavaScript para usar o workspace do BØW Studio.</noscript>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
