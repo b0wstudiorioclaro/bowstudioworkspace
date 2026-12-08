@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0c0c0e">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>Briefing | B0W Studio</title>
+  <link rel="icon" href="./icon-five.png">
+  <link rel="preload" href="./fonts/Satoshi-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/ClashDisplay-Semibold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./app/theme.css">
+  <link rel="stylesheet" href="./app/briefing.css">
+  <script defer src="./app/briefing-forms.js"></script>
+  <script defer src="./app/briefing-public.js"></script>
+</head>
+<body class="briefing-page">
+  <noscript>Ative o JavaScript para responder o briefing.</noscript>
+  <header class="briefing-header">
+    <img class="briefing-logo" src="./logos/logotipo%20b0w%20branca.svg" width="707" height="244" alt="B0W Studio">
+    <p class="briefing-tagline">Mais Marca. Menos Ruído</p>
+  </header>
+  <main id="briefingApp" class="briefing-main" aria-live="polite" aria-busy="true">
+    <section class="briefing-card briefing-state" role="status">
+      <span class="briefing-spinner" aria-hidden="true"></span>
+      <p>Carregando o briefing…</p>
+    </section>
+  </main>
+  <footer class="briefing-footer">
+    <p>As respostas são usadas pelo B0W Studio somente para planejar o seu projeto. <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a></p>
+  </footer>
+</body>
+</html>

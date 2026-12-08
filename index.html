@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c0c0e">
+  <meta name="apple-mobile-web-app-title" content="B0W Studio">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="color-scheme" content="dark">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob: https:; font-src 'self'; media-src 'self' data: blob: https:; frame-src 'self' blob: data: https://accounts.google.com/gsi/; connect-src 'self' https://*.firebaseio.com https://*.firebasedatabase.app https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://accounts.google.com/gsi/ https://us-central1-bow-studio-eebe2.cloudfunctions.net/bowAgents; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <title>B0W Studio | Gestão</title>
+  <link rel="icon" href="./icon-five.png">
+  <link rel="apple-touch-icon" href="./icone-app-192.png">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preload" href="./fonts/Satoshi-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./fonts/ClashDisplay-Semibold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="./app/login-symbol.png" as="image" fetchpriority="high">
+  <link rel="stylesheet" href="./app/theme.css">
+  <link rel="stylesheet" href="./app/login.css">
+  <link rel="stylesheet" href="./app/documents.css">
+  <script defer src="./app/domain.js"></script>
+  <script defer src="./app/store.js"></script>
+  <script defer src="./app/components.js"></script>
+  <script defer src="./app/schedule-parser.js"></script>
+  <script defer src="./app/documents.js"></script>
+  <script defer src="./app/workspace.js"></script>
+  <script defer src="./app/dashboard.js"></script>
+  <script defer src="./app/clients.js"></script>
+  <script defer src="./app/briefing-forms.js"></script>
+  <script defer src="./app/briefings.js"></script>
+  <script defer src="./app/projects.js"></script>
+  <script defer src="./app/demands.js"></script>
+  <script defer src="./app/finance.js"></script>
+  <script defer src="./app/calendar.js"></script>
+  <script defer src="./app/operations.js"></script>
+  <script defer src="./app/settings.js"></script>
+  <script defer src="./app/cookies.js"></script>
+  <script defer src="./app/agents.js"></script>
+  <script defer src="./pwa.js"></script>
+  <script defer src="./app/init.js"></script>
+</head>
+<body>
+  <noscript>Ative o JavaScript para abrir o workspace do B0W Studio.</noscript>
+  <div id="grainientBackground" class="grainient-background" data-theme="dark" aria-hidden="true"></div>
+  <main id="loginScreen" class="login-screen" aria-labelledby="loginTitle">
+    <button id="loginThemeToggle" class="button icon-button login-theme-toggle" type="button" hidden></button>
+    <div class="login-hero">
+      <div class="login-art" id="loginArt" aria-hidden="true">
+        <img class="login-symbol" src="./app/login-symbol.png" width="704" height="704" alt="">
+      </div>
+      <p class="login-slogan">Mais Marca. Menos Ruído</p>
+    </div>
+    <section class="login-card">
+      <header class="login-heading">
+        <img class="login-logo" src="./logos/logotipo%20b0w%20branca.svg" width="707" height="244" alt="B0W Studio">
+        <h1 id="loginTitle">Acesse o workspace</h1>
+      </header>
+      <div id="googleSignIn" class="login-google" hidden>
+        <div id="googleButton"></div>
+        <span class="login-divider">ou</span>
+      </div>
+      <form id="loginForm">
+        <label class="field"><span id="loginIdentifierLabel">E-mail</span><input name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="nome@empresa.com" required></label>
+        <div class="login-password">
+          <label class="field"><span>Senha</span><input id="loginPassword" name="password" type="password" autocomplete="current-password" required></label>
+          <button class="button ghost password-toggle" type="button" data-password="loginPassword" aria-controls="loginPassword" aria-label="Mostrar senha" hidden></button>
+        </div>
+        <label id="linkGoogle" class="check-field" hidden><input name="linkGoogle" type="checkbox"><span>Vincular esta conta ao Google ao entrar</span></label>
+        <button id="showReset" class="text-button login-forgot" type="button">Esqueci minha senha</button>
+        <button class="button primary" type="submit">Entrar</button>
+      </form>
+      <form id="registerForm" hidden>
+        <p class="muted">Um administrador do B0W Studio aprova o acesso depois do cadastro.</p>
+        <label class="field"><span>Nome</span><input name="name" autocomplete="name" maxlength="160" required></label>
+        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="username" required></label>
+        <div class="login-password">
+          <label class="field"><span>Senha</span><input id="registerPassword" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="passwordHelp passwordStrength" required></label>
+          <button class="button ghost password-toggle" type="button" data-password="registerPassword" aria-controls="registerPassword" aria-label="Mostrar senha" hidden></button>
+        </div>
+        <div class="password-strength">
+          <meter id="passwordMeter" min="0" max="3" value="0" aria-label="Força da senha"></meter>
+          <small id="passwordStrength" role="status"></small>
+          <small id="passwordHelp">Use pelo menos 8 caracteres.</small>
+        </div>
+        <div class="login-password">
+          <label class="field"><span>Confirmar senha</span><input id="registerConfirmation" name="confirmation" type="password" autocomplete="new-password" minlength="8" required></label>
+          <button class="button ghost password-toggle" type="button" data-password="registerConfirmation" aria-controls="registerConfirmation" aria-label="Mostrar confirmação de senha" hidden></button>
+        </div>
+        <label class="check-field login-accept"><input type="checkbox" name="acceptTerms" required><span>Li e aceito os <a href="./termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
+        <button class="button primary" type="submit">Criar minha conta</button>
+      </form>
+      <form id="resetForm" hidden>
+        <label class="field"><span>E-mail</span><input name="email" type="email" autocomplete="email" required></label>
+        <button class="button primary" type="submit">Enviar link de recuperação</button>
+      </form>
+      <div id="accessPanel" class="access-panel" hidden>
+        <p id="accessInfo" class="muted"></p>
+        <form id="accessRequestForm" hidden>
+          <label class="field"><span>Nome</span><input name="name" autocomplete="name" maxlength="160" required></label>
+          <label id="accessAccept" class="check-field login-accept"><input type="checkbox" name="acceptTerms" required><span>Li e aceito os <a href="./termos.html" target="_blank" rel="noopener">Termos de Uso</a> e a <a href="./privacidade.html" target="_blank" rel="noopener">Política de Privacidade</a>.</span></label>
+          <button class="button primary" type="submit">Solicitar acesso</button>
+        </form>
+        <div class="access-check" id="accessCheckActions">
+          <button id="checkAccess" class="button primary" type="button"></button>
+          <button id="resendVerification" class="button" type="button">Reenviar e-mail</button>
+        </div>
+        <p id="accessNotice" role="status"></p>
+      </div>
+      <p id="loginNotice" role="status"></p>
+      <p class="error" id="loginError" role="alert"></p>
+      <div class="login-switch">
+        <button id="showRegister" class="text-button" type="button">Criar conta</button>
+        <button id="returnToLogin" class="text-button" type="button" hidden>Voltar ao login</button>
+        <a href="?local=1" class="text-button" id="localLink" hidden>Abrir workspace local</a>
+      </div>
+      <footer class="legal-links login-legal" aria-label="Privacidade e termos">
+        <a href="./privacidade.html">Política de Privacidade</a>
+        <a href="./termos.html">Termos de Uso</a>
+        <a href="./cookies.html">Política de Cookies</a>
+        <button class="text-button" type="button" data-cookie-preferences>Preferências de cookies</button>
+      </footer>
+    </section>
+  </main>
+  <div class="app" id="appShell" hidden>
+    <a class="skip-link" href="#view">Pular para o conteúdo</a>
+    <button class="sidebar-overlay" type="button" id="sidebarOverlay" aria-label="Fechar navegação" hidden></button>
+    <aside class="sidebar" id="sidebar" aria-label="Navegação principal"></aside>
+    <div class="workspace" id="workspace">
+      <header class="topbar" id="topbar"></header>
+      <main id="view" class="view" tabindex="-1"></main>
+    </div>
+  </div>
+  <dialog id="recordDialog" aria-labelledby="recordTitle"></dialog>
+  <dialog id="confirmDialog" class="confirm-dialog" aria-labelledby="confirmTitle"></dialog>
+  <dialog id="searchDialog" aria-labelledby="searchTitle"></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <!-- Documentos A4 -->
+  <!-- Modal Gerador e Editor de Nota de Cobrança A4 em PDF -->
+<dialog class="legacy-dialog" id="invoiceModalBackdrop" aria-labelledby="invoiceTitle">
+  <div class="modal modal-invoice">
+    <div class="modal-head">
+      <div>
+        <h2>Gerador de Nota de Cobrança (A4 em PDF)</h2>
+        <div class="sub">Edite qualquer informação ao lado — a logo BOW STUDIO e a logo do cliente saem perfeitas no PDF em A4.</div>
+      </div>
+      <button type="button" class="close" aria-label="Fechar" data-act="invoice-close" title="Fechar">×</button>
+    </div>
+
+    <div class="invoice-workspace">
+      <div class="invoice-editor-col">
+        <div class="field"><label for="invDocNum">Nº da Nota / Referência</label><input type="text" id="invDocNum"></div>
+        <div class="field"><label for="invClientName">Cliente / Empresa</label><input type="text" id="invClientName"></div>
+        <div class="field">
+          <label for="invClientLogoInput">Logo do Cliente na Nota (Opcional — PNG/JPG)</label>
+          <input type="file" id="invClientLogoInput" accept="image/*">
+          <span class="sub" id="invClientLogoStatus">Se o cliente já tiver logo cadastrada, ela carrega automaticamente.</span>
+        </div>
+        <div class="field"><label for="invClientContact">Contato / CNPJ / E-mail do Cliente</label><input type="text" id="invClientContact" placeholder="Opcional"></div>
+        <div class="field"><label for="invServiceCategory">Modalidade (Tipo de Serviço / Projeto)</label><input type="text" id="invServiceCategory"></div>
+        <div class="field"><label for="invServiceScope">Serviços / Escopo Detalhado</label><textarea id="invServiceScope" rows="3"></textarea></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div class="field"><label for="invValue">Valor Total (R$)</label><input type="number" min="0" step="0.01" id="invValue"></div>
+          <div class="field"><label for="invDue">Data de Vencimento</label><input type="date" id="invDue"></div>
+        </div>
+        <div class="field">
+          <label for="invMethod">Meio de Pagamento</label>
+          <select id="invMethod">
+            <option value="Pix">Pix</option>
+            <option value="Transferência Bancária">Transferência Bancária</option>
+            <option value="Boleto Bancário">Boleto Bancário</option>
+            <option value="Cartão de Crédito">Cartão de Crédito</option>
+          </select>
+        </div>
+        <div class="field"><label for="invPixKey">Chave Pix / Dados p/ Pagamento (Fica salvo)</label><input type="text" id="invPixKey"></div>
+        <div class="field"><label for="invStudioReceiver">Titular / CNPJ da BOW Studio (Fica salvo)</label><input type="text" id="invStudioReceiver"></div>
+        <div class="field"><label for="invNotes">Instruções / Observações na Nota</label><textarea id="invNotes" rows="2"></textarea></div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;padding:8px 10px;background:#fff;border:1px solid var(--line);border-radius:10px;cursor:pointer">
+          <input type="checkbox" id="invAutoRegisterCheck" checked style="width:auto">
+          Lançar também em "Contas a Receber" (Pendente)
+        </label>
+      </div>
+
+      <div class="invoice-preview-col">
+        <div class="a4-invoice-sheet" id="a4InvoiceSheet">
+          <div>
+            <div class="inv-header">
+              <div class="inv-logos-partnership">
+                <div class="inv-wordmark" id="invLogoWordmark"></div>
+                <div class="inv-partner-divider" id="invPartnerDivider">×</div>
+                <div class="inv-client-logo-box" id="invClientLogoBox"></div>
+              </div>
+              <div class="inv-doc-meta">
+                <div class="inv-badge">NOTA DE COBRANÇA</div>
+                <div class="inv-doc-number" id="prevDocNum">#BOW-2026</div>
+                <div style="font-size:12px;color:#787873;margin-top:4px">Emissão: <strong id="prevIssueDate" style="color:#161614"></strong></div>
+              </div>
+            </div>
+
+            <div class="inv-parties-grid">
+              <div class="inv-party-card">
+                <div>
+                  <div class="inv-party-label">EMITIDO POR</div>
+                  <div class="inv-party-name">BOW STUDIO</div>
+                  <div class="inv-party-sub" id="prevStudioInfo">Gestão Criativa & Performance Digital</div>
+                </div>
+              </div>
+              <div class="inv-party-card">
+                <div style="min-width:0">
+                  <div class="inv-party-label">CLIENTE / DESTINATÁRIO</div>
+                  <div class="inv-party-name" id="prevClientName">—</div>
+                  <div class="inv-party-sub" id="prevClientContact">—</div>
+                </div>
+                <div class="inv-party-mini-logo" id="prevClientCardLogo"></div>
+              </div>
+            </div>
+
+            <table class="inv-table">
+              <thead>
+                <tr><th style="width:28%">Modalidade</th><th>Descrição do Serviço / Escopo</th><th style="width:22%">Valor</th></tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><strong id="prevServiceCategory">Serviço Recorrente</strong></td>
+                  <td id="prevServiceScope" style="line-height:1.5">Social Media & Tráfego Pago</td>
+                  <td id="prevRowValue">R$ 0,00</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div class="inv-total-strip">
+              <div class="inv-total-box">
+                <div class="inv-total-row"><span>Vencimento</span><strong style="color:#fff" id="prevDueDate">—</strong></div>
+                <div class="inv-total-row"><span>Meio de Pagamento</span><strong style="color:#fff" id="prevMethodBadge">Pix</strong></div>
+                <div class="inv-total-final"><span>Total a Pagar</span><strong id="prevTotalValue">R$ 0,00</strong></div>
+              </div>
+            </div>
+
+            <div class="inv-payment-box">
+              <div class="inv-payment-title">
+                <span>&#x25C8;&#xFE0E; Dados para Pagamento</span>
+                <span id="prevPaymentMethodTag" style="background:#161614;color:#fff;padding:3px 9px;border-radius:6px;font-size:10px">PIX</span>
+              </div>
+              <div class="inv-payment-grid">
+                <div>
+                  <div style="font-size:10px;text-transform:uppercase;color:#787873;font-weight:700">Chave Pix / Dados Bancários</div>
+                  <div id="prevPixKey" style="font-weight:700;font-size:14px;margin-top:3px;word-break:break-all">—</div>
+                </div>
+                <div>
+                  <div style="font-size:10px;text-transform:uppercase;color:#787873;font-weight:700">Favorecido / Beneficiário</div>
+                  <div id="prevReceiverName" style="font-weight:700;font-size:14px;margin-top:3px">BOW STUDIO</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="inv-notes-box" id="prevNotesBox"></div>
+          </div>
+
+          <div class="inv-footer">
+            <span><strong>BOW STUDIO</strong> — Gestão Criativa</span>
+            <span>Documento gerado eletronicamente em formato A4</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="form-actions invoice-actions-bar">
+      <button type="button" class="btn btn-light btn-small" data-act="invoice-close">Fechar</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-light btn-small" data-act="document-print">&#x2399;&#xFE0E; Imprimir</button>
+        <button type="button" class="btn btn-primary" id="btnDownloadInvoicePdf" data-act="invoice-download">&#x2199;&#xFE0E; Baixar PDF</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<!-- Modal do PDF de Cronograma de Conteúdo do Cliente (A4) -->
+<dialog class="legacy-dialog" id="schedulePdfBackdrop" aria-labelledby="schedulePdfModalTitle">
+  <div class="modal modal-invoice">
+    <div class="modal-head">
+      <div>
+        <h2 id="schedulePdfModalTitle">Cronograma de Conteúdo (A4 em PDF)</h2>
+        <div class="sub">Pronto para baixar em A4 e enviar para aprovação do cliente.</div>
+      </div>
+      <button type="button" class="close" aria-label="Fechar" data-act="schedule-close">×</button>
+    </div>
+    <div class="invoice-preview-col" style="max-height:72vh">
+      <div class="a4-invoice-sheet" id="a4ScheduleSheet"></div>
+    </div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-light btn-small" data-act="schedule-close">Fechar</button>
+      <button type="button" class="btn" data-act="document-print">Imprimir</button><button type="button" class="btn btn-primary" id="btnDownloadSchedulePdf" data-act="schedule-download">&#x2199;&#xFE0E; Baixar PDF</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Modal de Visualização de Contrato PDF do Cliente -->
+<dialog class="legacy-dialog" id="contractViewBackdrop" aria-labelledby="viewContractTitle">
+  <div class="modal modal-wide">
+    <div class="modal-head">
+      <h2 id="viewContractTitle">Contrato do Cliente</h2>
+      <button type="button" class="close" aria-label="Fechar" data-act="contract-close">×</button>
+    </div>
+    <div id="viewContractBody"></div>
+    <div class="form-actions">
+      <button type="button" class="btn btn-light btn-small" data-act="contract-close">Fechar</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="btn btn-light btn-small" id="btnEditClientContract">Substituir / Editar Cliente &#x270E;&#xFE0E;</button>
+        <a id="btnDownloadContractPdf" href="#" download="contrato.pdf" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-small" style="text-decoration:none">Baixar / Abrir PDF &#x2197;&#xFE0E;</a>
+      </div>
+    </div>
+  </div>
+</dialog>
+</body>
+</html>

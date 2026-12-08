@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'self'">
+  <title>Política de Cookies | BØW Studio Gestão</title>
+  <link rel="icon" href="./icon-five.png">
+  <link rel="stylesheet" href="./app/theme.css">
+  <script defer src="./app/cookies.js"></script>
+</head>
+<body>
+  <main class="legal-document stack">
+    <a href="./index.html">BØW Studio Gestão</a>
+    <h1>Política de Cookies</h1>
+    <p class="muted">Versão 2026-12-02 · Vigência proposta para <time datetime="2026-12-02">2 de dezembro de 2026</time> · Rascunho para revisão jurídica</p>
+    <section>
+      <h2>Necessários · Sempre ativos</h2>
+      <ul class="stack">
+        <li><strong>Sessão Firebase.</strong> O <code>sessionStorage</code> guarda o token de renovação e dados básicos da conta até sair ou encerrar a sessão da aba.</li>
+        <li><strong>Workspace local.</strong> O IndexedDB mantém registros no navegador em modo local. O recurso de migração consulta caches antigos no IndexedDB e no <code>localStorage</code>.</li>
+        <li><strong>Aplicativo instalado.</strong> O service worker usa Cache Storage para manter a interface disponível offline. As versões anteriores do cache da interface são substituídas quando há atualização.</li>
+        <li><strong>Preferências.</strong> O <code>localStorage</code> guarda tema, filtros, visualização, seções recolhidas e escolha de cookies. Essas preferências permanecem até serem alteradas ou removidas pelo navegador.</li>
+        <li><strong>Entrar com Google.</strong> Quando esse login está configurado, o componente oficial do Google apresenta o botão e pode usar armazenamento próprio para o fluxo de autenticação. Consulte a <a href="https://policies.google.com/privacy?hl=pt-BR">política do Google</a>.</li>
+      </ul>
+    </section>
+    <section>
+      <h2>Analíticos e marketing · Desligados por padrão</h2>
+      <p>O workspace não usa ferramentas de medição de audiência ou marketing. As escolhas opcionais ficam registradas com data e versão. Você pode alterá-las a qualquer momento.</p>
+    </section>
+    <section>
+      <h2>Contato e atualizações</h2>
+      <p>O BØW Studio, [RAZÃO SOCIAL], CNPJ [CNPJ], é responsável por esta política. Encaminhe dúvidas a [E-MAIL DO ENCARREGADO/DPO]. Mudanças no inventário ou nas finalidades terão nova versão e data nesta página.</p>
+    </section>
+    <footer class="legal-links" aria-label="Documentos de privacidade">
+      <a href="./privacidade.html">Política de Privacidade</a><a href="./termos.html">Termos de Uso</a>
+      <button type="button" class="text-button" data-cookie-preferences>Preferências de cookies</button>
+    </footer>
+  </main>
+</body>
+</html>

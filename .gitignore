@@ -1,0 +1,17 @@
+dist/
+artifacts/
+node_modules/
+.firebase/
+.env.local
+functions/.env
+functions/.env.*
+functions/.secret.local
+functions/domain.cjs
+*-debug.log
+__pycache__/
+functions/briefing-forms.cjs
+database-debug.log
+firebase-debug.log
+ui-debug.log
+.DS_Store
+Thumbs.db

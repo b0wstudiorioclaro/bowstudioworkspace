@@ -1,0 +1,14 @@
+{
+  "name": "bow-studio-agents",
+  "private": true,
+  "type": "commonjs",
+  "main": "index.cjs",
+  "engines": {
+    "node": "22"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "1.13.0",
+    "firebase-admin": "^13.0.0",
+    "firebase-functions": "^7.0.0"
+  }
+}

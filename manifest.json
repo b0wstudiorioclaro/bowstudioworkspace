@@ -1,0 +1,27 @@
+{
+  "id": "./index.html",
+  "name": "B0W Studio | Gestão",
+  "short_name": "B0W Studio",
+  "description": "Gestão de projetos, demandas e finanças do B0W Studio",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c0c0e",
+  "theme_color": "#0c0c0e",
+  "icons": [
+    {
+      "src": "./icone-app-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icone-app-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "lang": "pt-BR",
+  "prefer_related_applications": false
+}

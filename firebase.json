@@ -1,0 +1,18 @@
+{
+  "database": {
+    "rules": "database.rules.json"
+  },
+  "functions": [{
+    "source": "functions",
+    "codebase": "agents",
+    "predeploy": ["node scripts/stage-functions.cjs"],
+    "ignore": ["node_modules", ".git", ".env", ".env.*", ".secret.local", "*-debug.log"]
+  }],
+  "emulators": {
+    "database": {
+      "host": "127.0.0.1",
+      "port": 9000
+    },
+    "singleProjectMode": true
+  }
+}

@@ -1,0 +1,92 @@
+/* Página pública do briefing. Tokens, fontes e controles vêm de theme.css. */
+.briefing-page {
+  --heading-font: "Clash Display", var(--font-family);
+  min-height: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  padding-inline: max(var(--space-4), env(safe-area-inset-left));
+  font-size: 15px;
+  background:
+    radial-gradient(60rem 30rem at 90% -10%, rgb(255 66 42 / .16), transparent 65%),
+    radial-gradient(40rem 24rem at -10% 110%, rgb(255 66 42 / .08), transparent 60%),
+    var(--bg);
+  background-attachment: fixed;
+}
+.briefing-header, .briefing-main, .briefing-footer { width: min(100%, 720px); margin-inline: auto; }
+.briefing-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding-block: max(var(--space-6), env(safe-area-inset-top)) var(--space-6); }
+.briefing-logo { width: 112px; height: auto; }
+.briefing-tagline { color: var(--muted); font-size: 13px; letter-spacing: .02em; }
+.briefing-main { display: grid; align-content: start; gap: var(--space-4); padding-bottom: var(--space-8); }
+.briefing-footer { padding-block: var(--space-6) max(var(--space-6), env(safe-area-inset-bottom)); border-top: 1px solid var(--line); color: var(--subtle); font-size: 13px; }
+
+.briefing-card { display: grid; gap: var(--space-4); padding: clamp(20px, 5vw, 36px); background: rgb(24 24 29 / .92); border: 1px solid var(--line); border-radius: 16px; }
+.briefing-card h1 { font-size: clamp(30px, 6vw, 44px); font-weight: 600; letter-spacing: -.005em; }
+.briefing-card h2 { font-size: clamp(22px, 4vw, 28px); font-weight: 600; letter-spacing: 0; }
+.briefing-card h3 { font-family: var(--font-family); font-size: 15px; }
+.eyebrow { color: var(--accent); font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.briefing-message { font-size: 16px; color: var(--ink); white-space: pre-line; }
+.preview-banner { justify-self: start; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); border: 1px solid var(--accent-border); color: var(--accent); font-weight: 700; font-size: 13px; }
+
+.briefing-progress { display: grid; gap: var(--space-2); font-weight: 700; }
+.briefing-progress progress { width: 100%; height: 6px; appearance: none; border: 0; border-radius: 99px; background: var(--surface); overflow: hidden; }
+.briefing-progress progress::-webkit-progress-bar { background: var(--surface); border-radius: 99px; }
+.briefing-progress progress::-webkit-progress-value { background: var(--brand); border-radius: 99px; transition: width .3s ease; }
+.briefing-progress progress::-moz-progress-bar { background: var(--brand); border-radius: 99px; }
+.between { display: flex; justify-content: space-between; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+
+.briefing-step { display: grid; gap: var(--space-5); margin: 0; padding: 0; border: 0; min-width: 0; }
+.step-title { padding: 0; margin-bottom: var(--space-1); }
+.question { display: grid; gap: var(--space-2); margin: 0; padding: 0; border: 0; min-width: 0; }
+.question > label, .question > legend { padding: 0; color: var(--ink); font-weight: 700; font-size: 15px; text-wrap: pretty; }
+.question small { font-size: 13px; }
+.question input, .question textarea {
+  width: 100%; min-height: 48px; padding: 12px 14px;
+  background: var(--bg); border: 1px solid var(--control-line); border-radius: 10px; color: var(--ink); font-size: 16px;
+}
+.question textarea { min-height: 112px; resize: vertical; line-height: 1.5; }
+.question input:focus-visible, .question textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
+.question [aria-invalid="true"], fieldset.question[aria-invalid="true"] .option { border-color: var(--red); }
+.required { color: var(--accent); }
+
+.option-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 200px), 1fr)); gap: var(--space-2); }
+.option { position: relative; display: flex; align-items: center; gap: var(--space-3); min-height: 48px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); cursor: pointer; font-weight: 500; transition: border-color .15s, background-color .15s; }
+.option:hover { border-color: var(--control-line); }
+.option input { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); flex: 0 0 auto; }
+.option:has(input:checked) { border-color: var(--brand); background: var(--accent-wash); }
+.option:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.review-list { display: grid; gap: var(--space-3); }
+.review-section { display: grid; gap: var(--space-2); padding: var(--space-4); background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+.review-section dl { display: grid; gap: var(--space-2); margin: 0; }
+.review-section dt { color: var(--muted); font-size: 13px; }
+.review-section dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+
+.briefing-actions { display: flex; align-items: center; gap: var(--space-3); padding-top: var(--space-4); border-top: 1px solid var(--line); }
+.briefing-actions .button { min-height: 48px; padding-inline: 20px; font-size: 15px; }
+.briefing-actions #nextStep { margin-left: auto; }
+.save-state { font-size: 12px; }
+.briefing-form .error:empty { display: none; }
+
+.briefing-state { justify-items: center; text-align: center; padding-block: clamp(40px, 10vw, 72px); }
+.briefing-state p { max-width: 46ch; color: var(--muted); }
+.briefing-state h1 { font-size: clamp(26px, 5vw, 36px); }
+.briefing-state-icon { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--surface); border: 1px solid var(--line); }
+.briefing-state-icon::before { content: ""; width: 22px; height: 22px; background: currentColor; mask: var(--glyph) center / contain no-repeat; }
+.briefing-state-icon.is-done { color: var(--green); background: #1d382e; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4 4L19 6'/%3E%3C/svg%3E"); }
+.briefing-state-icon.is-closed { color: var(--amber); background: #3d3020; --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M12 7v6m0 4h.01'/%3E%3C/svg%3E"); }
+.briefing-state-icon.is-info { color: var(--accent); }
+.briefing-spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--surface); border-top-color: var(--brand); animation: briefing-spin .8s linear infinite; }
+@keyframes briefing-spin { to { transform: rotate(1turn); } }
+
+@media (max-width: 560px) {
+  .briefing-tagline { display: none; }
+  .briefing-card { border-radius: 14px; }
+  .briefing-actions { position: sticky; bottom: 0; z-index: 2; margin-inline: calc(-1 * clamp(20px, 5vw, 36px)); margin-bottom: calc(-1 * clamp(20px, 5vw, 36px)); padding: 12px clamp(20px, 5vw, 36px) max(12px, env(safe-area-inset-bottom)); background: rgb(24 24 29 / .96); border-radius: 0 0 14px 14px; }
+  .save-state { display: none; }
+  .briefing-actions .button { flex: 1; white-space: nowrap; }
+  .briefing-actions #prevStep { flex: 0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .briefing-spinner { animation-duration: 2.4s; }
+  .option, .briefing-progress progress::-webkit-progress-value { transition: none; }
+}
