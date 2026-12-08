@@ -1,17 +1,30 @@
-dist/
-artifacts/
+# Dependências e builds
 node_modules/
+dist/
+*.tsbuildinfo
+
+# Variáveis de ambiente (as públicas ficam em .env.example)
+.env
+.env.*
+!.env.example
+
+# Supabase local
+supabase/.branches/
+supabase/.temp/
+
+# Sistema legado
+legacy/node_modules/
+legacy/dist/
+legacy/functions/node_modules/
+legacy/functions/domain.cjs
+legacy/functions/briefing-forms.cjs
+legacy/.env.local
 .firebase/
-.env.local
-functions/.env
-functions/.env.*
-functions/.secret.local
-functions/domain.cjs
+
+# Capturas de teste e logs
+artifacts/
 *-debug.log
+npm-debug.log*
 __pycache__/
-functions/briefing-forms.cjs
-database-debug.log
-firebase-debug.log
-ui-debug.log
 .DS_Store
 Thumbs.db
