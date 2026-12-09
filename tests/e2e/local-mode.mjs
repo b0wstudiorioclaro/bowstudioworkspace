@@ -14,7 +14,7 @@ const errors = [];
 page.on('pageerror', error => errors.push(error.message));
 page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
 const shot = name => page.screenshot({ path: `${OUT}/${name}.png` });
-const step = async (name, fn) => { await fn(); console.log(`✔ ${name}`); };
+const step = async (name, fn) => { try { await fn(); } catch (error) { await shot('falha').catch(() => {}); console.log('erros de console:', errors); throw error; } console.log(`✔ ${name}`); };
 
 await page.goto(BASE);
 await page.waitForSelector('#auth-title');
@@ -81,7 +81,9 @@ await step('lançamento financeiro pendente fora do caixa real', async () => {
 let link;
 await step('briefing: gera link e o cliente responde', async () => {
   await page.getByRole('link', { name: 'Briefings' }).click();
+  await page.getByRole('heading', { name: 'Briefings', level: 1 }).waitFor();
   await page.getByRole('button', { name: /Landing page/ }).first().click();
+  await page.getByRole('dialog').waitFor();
   await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Clínica Norte' });
   await page.getByRole('button', { name: 'Gerar link' }).click();
   link = await page.locator('input[readonly]').first().inputValue();
