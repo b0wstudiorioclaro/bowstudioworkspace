@@ -13,6 +13,7 @@ import { SetupPage } from '@/pages/SetupPage';
 // Cada página vira um arquivo separado na build (code splitting).
 const LoginPage = lazy(() => import('@/pages/auth/LoginPage'));
 const InvitePage = lazy(() => import('@/pages/auth/InvitePage'));
+const SignupPage = lazy(() => import('@/pages/auth/SignupPage'));
 const ForgotPasswordPage = lazy(() => import('@/pages/auth/PasswordPages').then(module => ({ default: module.ForgotPasswordPage })));
 const ResetPasswordPage = lazy(() => import('@/pages/auth/PasswordPages').then(module => ({ default: module.ResetPasswordPage })));
 const PublicBriefingPage = lazy(() => import('@/features/briefings/PublicBriefingPage'));
@@ -77,6 +78,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/b/:token" element={<PublicBriefingPage />} />
         <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
+        <Route path="/criar-conta" element={<PublicOnly><SignupPage /></PublicOnly>} />
         <Route path="/convite/:token" element={<InvitePage />} />
         <Route path="/recuperar-senha" element={<PublicOnly><ForgotPasswordPage /></PublicOnly>} />
         <Route path="/redefinir-senha" element={<ResetPasswordPage />} />

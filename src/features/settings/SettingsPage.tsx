@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { friendlyError, supabase } from '@/lib/supabase';
 import { useCurrentOrg, useOrg } from '@/contexts/OrgContext';
 import { useTheme, type ThemePreference } from '@/contexts/ThemeContext';
@@ -18,7 +19,8 @@ export default function SettingsPage() {
   const { preference, setPreference } = useTheme();
   const notify = useToast();
   const sections = ([['organizacao', 'Organização', can.owner], ['aparencia', 'Aparência', true], ['acessos', 'Equipe e acessos', can.manageMembers], ['financeiro', 'Financeiro', can.finance], ['backup', 'Backup e migração', can.staff], ['privacidade', 'Privacidade', true]] as Array<[SectionId, string, boolean]>).filter(([, , show]) => show);
-  const [active, setActive] = useState<SectionId>(sections[0][0]);
+  const [params] = useSearchParams();
+  const [active, setActive] = useState<SectionId>(() => sections.find(([id]) => id === params.get('secao'))?.[0] ?? sections[0][0]);
   const [orgName, setOrgName] = useState(membership.organization?.name || '');
   const [financeSettings, setFinanceSettings] = useState({ pix_key: '', receiver_name: '', invoice_notes: '' });
 

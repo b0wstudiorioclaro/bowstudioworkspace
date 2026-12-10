@@ -20,6 +20,20 @@ await page.goto(BASE);
 await page.waitForSelector('#auth-title');
 await shot('01-login');
 
+await step('criar conta: validação e volta ao login', async () => {
+  await page.getByRole('link', { name: 'Criar conta' }).click();
+  await page.getByRole('heading', { name: 'Criar conta' }).waitFor();
+  await page.getByLabel('Nome').fill('Pessoa Teste');
+  await page.getByLabel('E-mail').fill('pessoa@teste.com');
+  await page.getByLabel('Senha', { exact: true }).fill('Teste1234');
+  await page.getByLabel('Confirmar senha').fill('Outra1234');
+  await page.getByRole('button', { name: 'Criar conta' }).click();
+  await page.getByText('As senhas precisam ser iguais.').waitFor();
+  await shot('01b-criar-conta');
+  await page.getByRole('link', { name: 'Entrar' }).click();
+  await page.getByRole('heading', { name: 'Entrar' }).waitFor();
+});
+
 await step('senha errada mostra erro claro', async () => {
   await page.getByLabel('Usuário ou e-mail').fill('admin');
   await page.getByLabel('Senha', { exact: true }).fill('errada');

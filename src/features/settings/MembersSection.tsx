@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Copy, KeyRound, Trash2, UserPlus } from 'lucide-react';
+import { Copy, KeyRound, Mail, Trash2, UserPlus } from 'lucide-react';
 import { appUrl, friendlyError, isLocalMode, supabase } from '@/lib/supabase';
 import { Dialog } from '@/components/ui/Dialog';
 import { useAuth } from '@/contexts/AuthContext';
@@ -18,10 +18,11 @@ import type { Invitation, Membership, OrgRole } from '@/types';
 type MemberRow = Membership & { profile: { full_name: string } | null };
 const INVITABLE: OrgRole[] = ['admin', 'manager', 'collaborator', 'client'];
 export const inviteLink = (token: string) => `${appUrl()}#/convite/${token}`;
+const inviteMail = (item: Invitation, organization: string) => `mailto:${encodeURIComponent(item.email)}?subject=${encodeURIComponent(`Convite para ${organization} no BØW Studio`)}&body=${encodeURIComponent(`Olá! Você recebeu um convite para ${organization} como ${ROLE[item.role]}.\n\nCrie sua conta por este link (válido até ${date(item.expires_at)}):\n${inviteLink(item.token)}`)}`;
 
 /** Convites e papéis da equipe (somente owner; o RLS também exige owner). */
 export function MembersSection() {
-  const { orgId } = useCurrentOrg();
+  const { orgId, membership } = useCurrentOrg();
   const { user } = useAuth();
   const notify = useToast();
   const confirm = useConfirm();
@@ -93,6 +94,7 @@ export function MembersSection() {
           {invites.map(item => (
             <div key={item.id} className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] py-2">
               <span className="flex-1"><strong>{item.email}</strong><small className="block text-[var(--muted)]">{ROLE[item.role]} · expira em {date(item.expires_at)}</small></span>
+              <a className="btn" href={inviteMail(item, membership.organization?.name || 'a organização')}><Mail size={15} aria-hidden />Enviar por e-mail</a>
               <Button icon={<Copy size={15} />} onClick={() => navigator.clipboard.writeText(inviteLink(item.token)).then(() => notify('Link do convite copiado'))}>Copiar link</Button>
               <Button variant="ghost" iconOnly label={`Cancelar convite de ${item.email}`} icon={<Trash2 size={15} />} onClick={async () => { if (await confirm({ title: 'Cancelar convite?', message: `O link enviado para ${item.email} deixa de funcionar.`, confirm: 'Cancelar convite' })) { await supabase.from('invitations').delete().eq('id', item.id); void load(); } }} />
             </div>

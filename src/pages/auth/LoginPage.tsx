@@ -24,6 +24,7 @@ export default function LoginPage() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (!email.trim() || !password) { setError(isLocalMode ? 'Informe o usuário e a senha.' : 'Informe o e-mail e a senha.'); return; }
     setError('');
     setLoading(true);
     const { error: failure } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
@@ -34,18 +35,21 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthLayout title="Acesse o workspace" footer={<><Link to="/recuperar-senha">Esqueci minha senha</Link><span className="text-[var(--muted)]">{isLocalMode ? 'Dados salvos neste navegador (SQLite local).' : 'O acesso é por convite da sua organização.'}</span></>}>
+    <AuthLayout title="Entrar" description="Acesse o workspace do estúdio."
+      footer={<>Ainda não tem conta? <Link to="/criar-conta" className="font-bold">Criar conta</Link></>}
+      note={isLocalMode ? 'Modo local: os dados ficam salvos neste navegador.' : 'O acesso à organização é liberado por convite.'}>
       {expired && <ErrorBanner message="Sua sessão expirou. Entre novamente para continuar." />}
-      <form onSubmit={submit} className="grid gap-4" noValidate>
+      <form onSubmit={submit} className="grid gap-5" noValidate>
         <TextField label={isLocalMode ? 'Usuário ou e-mail' : 'E-mail'} type={isLocalMode ? 'text' : 'email'} autoCapitalize="none" spellCheck={false} autoComplete="username" autoFocus={!email} required value={email} onChange={event => setEmail(event.target.value)} disabled={loading} />
         <div className="relative">
           <TextField label="Senha" type={show ? 'text' : 'password'} autoComplete="current-password" autoFocus={Boolean(email)} required value={password}
             onChange={event => setPassword(event.target.value)} onKeyUp={event => setCaps(event.getModifierState('CapsLock'))} disabled={loading}
             hint={caps ? 'Caps Lock está ativado.' : undefined} className="[&_input]:pr-11" />
-          <Button variant="ghost" iconOnly label={show ? 'Ocultar senha' : 'Mostrar senha'} icon={show ? <EyeOff size={18} /> : <Eye size={18} />} className="absolute top-[27px] right-1" onClick={() => setShow(!show)} />
+          <Link to="/recuperar-senha" className="absolute top-0 right-0 text-[13px] font-bold">Esqueci minha senha</Link>
+          <Button variant="ghost" iconOnly label={show ? 'Ocultar senha' : 'Mostrar senha'} icon={show ? <EyeOff size={18} /> : <Eye size={18} />} className="absolute top-[26px] right-1" onClick={() => setShow(!show)} />
         </div>
-        {error && <p role="alert" className="text-[var(--red)]">{error}</p>}
-        <Button variant="primary" type="submit" loading={loading} disabled={!email || !password}>{loading ? 'Entrando…' : 'Entrar'}</Button>
+        {error && <p role="alert" className="text-[14px] text-[var(--red)]">{error}</p>}
+        <Button variant="primary" type="submit" loading={loading} className="min-h-11 w-full text-[14px]">{loading ? 'Entrando…' : 'Entrar'}</Button>
       </form>
     </AuthLayout>
   );

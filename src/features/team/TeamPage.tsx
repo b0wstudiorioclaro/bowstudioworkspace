@@ -1,3 +1,6 @@
+import { Link } from 'react-router-dom';
+import { UserPlus } from 'lucide-react';
+import { isLocalMode } from '@/lib/supabase';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { ResourcePage } from '@/components/ResourcePage';
 import { Avatar } from '@/components/ui/Layout';
@@ -9,7 +12,8 @@ export default function TeamPage() {
   const { can } = useCurrentOrg();
   return (
     <ResourcePage<TeamMember> config={{
-      table: 'team_members', title: 'Equipe', entity: 'integrante', description: 'Responsáveis pelas demandas. Para dar acesso ao sistema, convide a pessoa em Configurações.',
+      table: 'team_members', title: 'Equipe', entity: 'integrante', description: `Responsáveis pelas demandas. Para dar acesso ao sistema, use ${isLocalMode ? 'Criar acesso' : 'Convidar pessoa'}.`,
+      toolbar: can.manageMembers && <Link to="/configuracoes?secao=acessos" className="btn"><UserPlus size={17} aria-hidden />{isLocalMode ? 'Criar acesso' : 'Convidar pessoa'}</Link>,
       order: { column: 'name', ascending: true }, canCreate: can.manage, canEdit: can.manage, canDelete: can.manage,
       deleteImpact: 'As demandas atribuídas ficam sem responsável.',
       fields: [

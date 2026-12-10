@@ -366,9 +366,10 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
       signUp: async ({ email, password, options: opts }: { email: string; password: string; options?: { data?: { full_name?: string } } }) => {
         await ready;
         const login = email.trim().toLowerCase();
+        // Modo local: o cadastro é aberto (a conta só existe neste navegador). Convites pendentes ligam a conta à organização;
+        // sem convite, a pessoa cria a própria organização na configuração inicial e não vê os dados das outras.
         const invites = all('SELECT * FROM invitations WHERE lower(email) = ? AND accepted_at IS NULL', [login]);
-        if (!invites.length) return { data: { user: null, session: null }, error: new LocalError('Cadastro disponível apenas por convite.', '42501') };
-        if (one('SELECT id FROM users WHERE email = ?', [login])) return { data: { user: null, session: null }, error: new LocalError('User already registered') };
+        if (one('SELECT id FROM users WHERE email = ? OR username = ?', [login, login])) return { data: { user: null, session: null }, error: new LocalError('User already registered') };
         const id = uuid(), salt = token();
         db.run('INSERT INTO users (id, email, password_hash, salt) VALUES (?, ?, ?, ?)', [id, login, await hashPassword(password, salt), salt]);
         db.run('INSERT INTO profiles (id, full_name) VALUES (?, ?)', [id, opts?.data?.full_name || login.split('@')[0]]);
