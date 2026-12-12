@@ -19,6 +19,7 @@ import { downloadCsv } from '@/utils/csv';
 import { TX_STATUS, TX_TYPE, options } from '@/utils/labels';
 import type { Transaction } from '@/types';
 import { FinanceChart } from '@/features/finance/FinanceChart';
+import { PartnersPanel } from '@/features/finance/PartnersPanel';
 
 const CATEGORIES = ['Serviço recorrente', 'Projeto', 'Ferramentas', 'Fixo', 'Operacional', 'Tráfego Pago', 'Impostos', PRO_LABORE, 'Rendimento bancário', 'Outro'];
 type Filter = 'todos' | 'receber' | 'pagar' | 'pagos';
@@ -92,8 +93,8 @@ export default function FinancePage() {
         <Kpi label="A receber" value={money(summary.receivable)} detail={summary.overdueReceivables.length ? `${summary.overdueReceivables.length} vencidas` : 'Nenhuma vencida'} tone={summary.overdueReceivables.length ? 'red' : undefined} />
         <Kpi label="A pagar" value={money(summary.payable)} detail={`Pró-labore no mês: ${money(summary.proLabore)}`} />
       </div>
+      <PartnersPanel rows={transactions.rows} team={lookups.team} from={start} to={end} monthLabel={new Date(`${start}T12:00:00`).toLocaleDateString('pt-BR', { month: 'long' })} />
       <Panel title="Desempenho do mês" className="mb-4">
-        <p className="mb-3 text-[var(--muted)]">Entradas {money(summary.periodIncome)} · Saídas {money(summary.periodExpense)}</p>
         <FinanceChart data={series} title={`Movimentação semanal de ${month}`} />
       </Panel>
       <Panel>

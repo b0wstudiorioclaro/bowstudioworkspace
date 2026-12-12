@@ -27,6 +27,10 @@ export const ROLE_HINT: Record<OrgRole, string> = {
 };
 export const LEAD_STAGE: Record<LeadStage, string> = { novo: 'Novo lead', primeiro_contato: 'Primeiro contato', reuniao: 'Reunião agendada', diagnostico: 'Diagnóstico', proposta: 'Proposta enviada', negociacao: 'Negociação', fechado: 'Contrato fechado', perdido: 'Perdido' };
 export const TX_TYPE: Record<TransactionType, string> = { income: 'Receita', expense: 'Despesa', transfer_in: 'Entrada manual', transfer_out: 'Saída manual' };
+export const CONTRACT: Record<import('@/utils/domain').ContractState, { label: string; tone: Tone }> = {
+  sem_contrato: { label: 'Sem contrato', tone: 'neutral' }, pendente: { label: 'A enviar', tone: 'amber' }, enviado: { label: 'Aguardando assinatura', tone: 'blue' },
+  assinado: { label: 'Assinado', tone: 'green' }, vencendo: { label: 'Vence em breve', tone: 'orange' }, vencido: { label: 'Vencido', tone: 'red' }, encerrado: { label: 'Encerrado', tone: 'neutral' }
+};
 export const TX_STATUS: Record<TransactionStatus, { label: string; tone: Tone }> = { pending: { label: 'Pendente', tone: 'amber' }, paid: { label: 'Pago', tone: 'green' }, cancelled: { label: 'Cancelado', tone: 'neutral' } };
 export const APPROVAL: Record<ApprovalStatus, { label: string; tone: Tone }> = { pending: { label: 'Em aprovação', tone: 'amber' }, approved: { label: 'Aprovado', tone: 'green' }, changes_requested: { label: 'Ajustes pedidos', tone: 'orange' } };
 export const options = <T extends string>(map: Record<T, string | { label: string }>) =>

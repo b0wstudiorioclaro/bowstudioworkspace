@@ -28,6 +28,10 @@ export interface ResourceConfig<T> {
   prepare?: (values: Record<string, unknown>) => Record<string, unknown>;
   toolbar?: ReactNode;
   empty?: string;
+  /** Divide a lista em quadros (ex.: clientes ativos e encerrados). Sem grupos, um quadro só. */
+  groups?: Array<{ key: string; title: string; filter: (row: T) => boolean; empty: string }>;
+  /** Ações extras de cada linha, antes de editar e excluir (ex.: WhatsApp). */
+  rowActions?: (row: T) => ReactNode;
 }
 
 /** Lista, busca, criação, edição e exclusão com confirmação para uma tabela. */
@@ -51,31 +55,51 @@ export function ResourcePage<T extends { id: string }>({ config }: { config: Res
     } catch (failure) { notify((failure as Error).message, { error: true }); }
   };
 
-  const columns: Array<Column<T>> = [...config.columns, ...(config.canEdit || config.canDelete ? [{
+  const columns: Array<Column<T>> = [...config.columns, ...(config.canEdit || config.canDelete || config.rowActions ? [{
     key: 'actions', label: 'Ações', className: 'w-px text-right',
     render: (row: T) => (
       <div className="flex justify-end gap-1">
+        {config.rowActions?.(row)}
         {config.canEdit && <Button variant="ghost" iconOnly label={`Editar ${config.label(row)}`} icon={<Pencil size={16} />} onClick={() => setEditing(row)} />}
         {config.canDelete && <Button variant="ghost" iconOnly label={`Excluir ${config.label(row)}`} icon={<Trash2 size={16} />} onClick={() => destroy(row)} />}
       </div>
     )
   }] : [])];
 
+  const search = (className: string) => (
+    <label className={`relative block ${className}`}>
+      <span className="sr-only">Buscar {config.entity}</span>
+      <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
+      <input className="control pl-9" placeholder="Buscar" value={query} onChange={event => setQuery(event.target.value)} />
+    </label>
+  );
+
   return (
     <>
       <PageHeader title={config.title} description={config.description}
         actions={<>{config.toolbar}{config.canCreate && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Novo {config.entity}</Button>}</>} />
       {error && <div className="mb-4"><ErrorBanner message={error} onRetry={reload} /></div>}
-      <Panel>
-        <label className="relative mb-4 block max-w-sm">
-          <span className="sr-only">Buscar {config.entity}</span>
-          <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
-          <input className="control pl-9" placeholder="Buscar" value={query} onChange={event => setQuery(event.target.value)} />
-        </label>
-        <DataTable rows={filtered} columns={columns} loading={loading} caption={config.title}
-          empty={emptyRows(query ? 'Nada encontrado' : config.empty || `Nenhum ${config.entity} cadastrado`, query ? 'Ajuste a busca.' : undefined,
-            !query && config.canCreate ? <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Cadastrar {config.entity}</Button> : undefined)} />
-      </Panel>
+      {config.groups ? (
+        <div className="grid gap-4">
+          {search('max-w-sm')}
+          {config.groups.map(group => {
+            const items = filtered.filter(group.filter);
+            return (
+              <Panel key={group.key} title={group.title} actions={!loading && <span className="text-[13px] text-[var(--muted)] tabular-nums">{items.length} {items.length === 1 ? config.entity : `${config.entity}s`}</span>}>
+                <DataTable rows={items} columns={columns} loading={loading} caption={group.title}
+                  empty={emptyRows(query ? 'Nada encontrado' : group.empty, query ? 'Ajuste a busca.' : undefined)} />
+              </Panel>
+            );
+          })}
+        </div>
+      ) : (
+        <Panel>
+          {search('mb-4 max-w-sm')}
+          <DataTable rows={filtered} columns={columns} loading={loading} caption={config.title}
+            empty={emptyRows(query ? 'Nada encontrado' : config.empty || `Nenhum ${config.entity} cadastrado`, query ? 'Ajuste a busca.' : undefined,
+              !query && config.canCreate ? <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Cadastrar {config.entity}</Button> : undefined)} />
+        </Panel>
+      )}
       {editing !== undefined && (
         <RecordForm key={editing?.id || 'new'} open title={editing ? `Editar ${config.entity}` : `Novo ${config.entity}`} fields={config.fields} initial={editing as Record<string, unknown> | null}
           onClose={() => setEditing(undefined)}

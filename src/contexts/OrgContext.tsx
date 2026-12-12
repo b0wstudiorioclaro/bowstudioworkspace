@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { permissionsFor, type Permissions } from '@/utils/permissions';
@@ -19,21 +19,26 @@ const KEY = 'bow-org';
 
 export function OrgProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth();
+  // Só o ID importa: renovar o token (ex.: ao voltar para a aba) troca o objeto user, mas não a pessoa.
+  const userId = user?.id;
+  const loadedFor = useRef<string | undefined>(undefined);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [selected, setSelected] = useState<string>(() => localStorage.getItem(KEY) || '');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const reload = useCallback(async () => {
-    if (!user) { setMemberships([]); setLoading(false); return; }
-    setLoading(true);
+    if (!userId) { loadedFor.current = undefined; setMemberships([]); setLoading(false); return; }
+    // Tela de carregamento só na primeira busca da pessoa; depois a atualização é silenciosa e não desmonta a página.
+    if (loadedFor.current !== userId) setLoading(true);
     const { data, error: failure } = await supabase.from('organization_members')
       .select('id, organization_id, user_id, role, status, can_view_finance, client_id, access, organization:organizations(id, name, slug, logo_url, settings, created_at)')
-      .eq('user_id', user.id).eq('status', 'active');
+      .eq('user_id', userId).eq('status', 'active');
     setError(failure ? failure.message : '');
-    setMemberships((data as unknown as Membership[]) || []);
+    if (!failure || loadedFor.current !== userId) setMemberships((data as unknown as Membership[]) || []);
+    loadedFor.current = userId;
     setLoading(false);
-  }, [user]);
+  }, [userId]);
 
   useEffect(() => { void reload(); }, [reload]);
 

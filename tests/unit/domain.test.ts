@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { displayStatus, financeSummary, isOverdue, projectProgress } from '../../src/utils/domain.ts';
+import { contractState, displayStatus, financeSummary, isOverdue, partnerDraws, projectProgress } from '../../src/utils/domain.ts';
 
 const now = new Date('2026-12-08T15:00:00');
 const task = (extra: Record<string, unknown>) => ({ deadline: null, deadline_time: null, status: 'a_fazer', archived_at: null, ...extra }) as never;
@@ -41,4 +41,27 @@ test('conta pendente fica fora do caixa real e pró-labore conta uma vez', () =>
   assert.equal(summary.projected, 7000.6);
   assert.equal(summary.proLabore, 300);
   assert.equal(summary.periodExpense, 300);
+});
+
+test('pró-labore por sócio separa pago, a pagar e atrasado', () => {
+  const row = (extra: Record<string, unknown>) => ({ type: 'expense', status: 'paid', amount: 1000, category: 'Pró-labore', partner_id: 'a', due_date: '2026-12-05', payment_date: '2026-12-05', ...extra }) as never;
+  const rows = [
+    row({}), row({ amount: 500, status: 'pending', payment_date: null, due_date: '2026-12-20' }),
+    row({ amount: 300, status: 'pending', payment_date: null, due_date: '2026-11-05' }),
+    row({ partner_id: 'b', payment_date: '2026-11-30', due_date: '2026-11-30' }),
+    row({ status: 'cancelled' }), row({ category: 'Ferramentas', partner_id: null })
+  ];
+  const [a, b, c] = partnerDraws(rows, ['a', 'b', 'c'], '2026-12-01', '2026-12-31', '2026-12-12');
+  assert.deepEqual(a, { id: 'a', paid: 1000, pending: 500, overdue: 300, yearPaid: 1000, lastPayment: '2026-12-05' });
+  assert.equal(b.paid, 0); assert.equal(b.yearPaid, 1000);
+  assert.deepEqual(c, { id: 'c', paid: 0, pending: 0, overdue: 0, yearPaid: 0, lastPayment: null });
+});
+
+test('situação do contrato vem do status e da vigência', () => {
+  assert.equal(contractState(null, '2026-12-12'), 'sem_contrato');
+  assert.equal(contractState({ contract_status: null, expires_at: null }, '2026-12-12'), 'pendente');
+  assert.equal(contractState({ contract_status: 'assinado', expires_at: '2026-12-01' }, '2026-12-12'), 'vencido');
+  assert.equal(contractState({ contract_status: 'assinado', expires_at: '2027-01-05' }, '2026-12-12'), 'vencendo');
+  assert.equal(contractState({ contract_status: 'assinado', expires_at: '2027-06-01' }, '2026-12-12'), 'assinado');
+  assert.equal(contractState({ contract_status: 'enviado', expires_at: '2020-01-01' }, '2026-12-12'), 'enviado');
 });

@@ -1,5 +1,5 @@
 // Regras de negócio portadas de legacy/app/domain.js.
-import type { DisplayStatus, Project, Task, Transaction, WorkStatus, Deliverable } from '@/types';
+import type { ClientContract, DisplayStatus, Project, Task, Transaction, WorkStatus, Deliverable } from '@/types';
 
 export const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 export const today = () => iso(new Date());
@@ -14,6 +14,19 @@ export function isOverdue(task: Pick<Task, 'deadline' | 'deadline_time' | 'statu
   return task.deadline < day || (task.deadline === day && !!task.deadline_time && task.deadline_time.slice(0, 5) < time);
 }
 export const displayStatus = (task: Pick<Task, 'deadline' | 'deadline_time' | 'status' | 'archived_at'>): DisplayStatus => isOverdue(task) ? 'atrasado' : task.status;
+
+/**
+ * Situação do contrato exibida na lista de clientes, derivada do registro de contrato.
+ * Assinado com vigência vencida vira "vencido"; a 30 dias do fim, "vencendo".
+ */
+export type ContractState = 'sem_contrato' | 'pendente' | 'enviado' | 'assinado' | 'vencendo' | 'vencido' | 'encerrado';
+export function contractState(contract: Pick<ClientContract, 'contract_status' | 'expires_at'> | null | undefined, day = today()): ContractState {
+  if (!contract) return 'sem_contrato';
+  const status = contract.contract_status || 'pendente';
+  if (status !== 'assinado' || !contract.expires_at) return status;
+  if (contract.expires_at < day) return 'vencido';
+  return contract.expires_at <= shiftDay(day, 30) ? 'vencendo' : 'assinado';
+}
 
 /** Progresso: demandas concluídas sobre as consideradas; canceladas ficam fora. */
 export function projectProgress(project: Pick<Project, 'id'>, tasks: Task[], deliverables: Deliverable[] = []) {
@@ -69,6 +82,28 @@ export function financeSummary(rows: Transaction[], from = '', to = '9999-12-31'
 }
 
 /** Série semanal do mês para o gráfico: entradas, saídas e saldo acumulado. */
+/**
+ * Pró-labore por sócio no período: pago (pela data efetiva) e a pagar (pendente com vencimento no período,
+ * mais o que ficou em atraso de meses anteriores). Cada lançamento conta uma vez, pelo sócio do lançamento.
+ * `partners` são os sócios a mostrar mesmo sem lançamento; quem recebeu pró-labore entra mesmo fora da lista.
+ */
+export interface PartnerDraw { id: string | null; paid: number; pending: number; overdue: number; yearPaid: number; lastPayment: string | null }
+export function partnerDraws(rows: Transaction[], partners: string[], from: string, to: string, day = today()): PartnerDraw[] {
+  const draws = rows.filter(row => row.type === 'expense' && row.status !== 'cancelled' && (row.category === PRO_LABORE || Boolean(row.partner_id)));
+  const year = from.slice(0, 4);
+  const ids = [...new Set([...partners, ...draws.map(row => row.partner_id || null)])];
+  return ids.map(id => {
+    const mine = draws.filter(row => (row.partner_id || null) === id);
+    const paid = mine.filter(row => row.status === 'paid');
+    const pending = mine.filter(row => row.status === 'pending');
+    const inPeriod = paid.filter(row => { const date = confirmedDate(row); return date >= from && date <= to; });
+    const due = pending.filter(row => row.due_date && row.due_date >= from && row.due_date <= to);
+    const late = pending.filter(row => row.due_date && row.due_date < from && row.due_date < day);
+    const last = paid.map(confirmedDate).filter(Boolean).sort().at(-1) || null;
+    return { id, paid: total(inPeriod), pending: total(due), overdue: total(late), yearPaid: total(paid.filter(row => confirmedDate(row).startsWith(year))), lastPayment: last };
+  }).filter(item => item.id !== null || item.paid || item.pending || item.overdue);
+}
+
 export function monthSeries(rows: Transaction[], month: string) {
   const start = `${month}-01`;
   const last = iso(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0));

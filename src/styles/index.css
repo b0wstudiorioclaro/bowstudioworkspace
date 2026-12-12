@@ -27,6 +27,8 @@
   --line: #262428; --line-strong: #5f5a60; --outline: rgb(255 255 255 / .09);
   --accent: #ff8c7b; --accent-soft: #37201f; --accent-border: #6c342a;
   --green: #72d6a4; --amber: #f6c170; --red: #ffa0a3; --purple: #c5aeff; --cyan: #78dbe6; --orange: #ffb487; --blue: #a8c5ff;
+  /* Séries de gráfico (validadas para daltonismo e contraste contra a superfície escura) */
+  --chart-in: #ff5a3f; --chart-out: #6f8fe8;
   --tone-neutral-bg: #2e2e36; --tone-blue-bg: #23355a; --tone-purple-bg: #382d52; --tone-amber-bg: #3d3020;
   --tone-cyan-bg: #1e383f; --tone-green-bg: #1d382e; --tone-red-bg: #432a2d; --tone-orange-bg: #3e2c25;
   --tone-neutral-fg: #c1c1ce;
@@ -49,6 +51,7 @@
   --line: #e2ddd8; --line-strong: #8a837c; --outline: rgb(28 22 18 / .1);
   --accent: #c0301a; --accent-soft: #ffe7e2; --accent-border: #f5b3a7;
   --green: #17734a; --amber: #8a5300; --red: #b3262e; --purple: #5b3bb5; --cyan: #0b6b78; --orange: #9a4510; --blue: #1f4fb8;
+  --chart-in: #e0391f; --chart-out: #3f6fe0;
   --tone-neutral-bg: #ebebef; --tone-blue-bg: #e3ebfd; --tone-purple-bg: #eee8fd; --tone-amber-bg: #fdf0d9;
   --tone-cyan-bg: #dcf3f6; --tone-green-bg: #dcf3e7; --tone-red-bg: #fde4e4; --tone-orange-bg: #fde9dc;
   --tone-neutral-fg: #45454f;
@@ -113,7 +116,8 @@
   textarea.control { min-height: 88px; resize: vertical; }
   .control:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
   .control[aria-invalid="true"] { border-color: var(--red); }
-  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; line-height: 1.3; color: var(--tone-fg); background: var(--tone-bg); white-space: nowrap; }
+  /* Satoshi mesmo dentro de títulos (a Clash Display fica ilegível em tamanho pequeno). */
+  .badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-family: var(--font-sans); font-size: 12.5px; font-weight: 700; letter-spacing: .01em; line-height: 1.35; color: var(--tone-fg); background: var(--tone-bg); white-space: nowrap; }
   .tone-neutral { --tone-fg: var(--tone-neutral-fg); --tone-bg: var(--tone-neutral-bg); }
   .tone-blue { --tone-fg: var(--blue); --tone-bg: var(--tone-blue-bg); }
   .tone-purple { --tone-fg: var(--purple); --tone-bg: var(--tone-purple-bg); }

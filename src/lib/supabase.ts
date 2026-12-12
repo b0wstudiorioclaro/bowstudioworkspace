@@ -34,6 +34,8 @@ const messages: Record<string, string> = {
   'Cadastro disponível apenas por convite': 'Este e-mail não tem convite. Peça um convite ao responsável pela organização.',
   'provider is not enabled': 'O login com Google ainda não foi ativado no servidor. Use e-mail e senha por enquanto.',
   'access_denied': 'O login com Google foi cancelado.',
+  // Coluna nova ainda sem a migração aplicada no Supabase.
+  "Could not find the 'contract_status' column": 'O banco ainda não tem os campos de situação do contrato. Rode a migração 20261212000200_contract_status.sql no SQL Editor do Supabase.',
   'Failed to fetch': 'Sem conexão com o servidor. Confira sua internet.',
   'JWT expired': 'Sua sessão expirou. Entre novamente.'
 };

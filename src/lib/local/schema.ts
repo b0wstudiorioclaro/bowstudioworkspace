@@ -14,7 +14,7 @@ CREATE TABLE IF NOT EXISTS organizations (id TEXT PRIMARY KEY, name TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS profiles (id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, full_name TEXT NOT NULL DEFAULT '', avatar_url TEXT, created_at TEXT NOT NULL DEFAULT ${NOW}, updated_at TEXT NOT NULL DEFAULT ${NOW});
 CREATE TABLE IF NOT EXISTS team_members (${base}, user_id TEXT REFERENCES users(id) ON DELETE SET NULL, name TEXT NOT NULL, role_title TEXT, skills TEXT, photo_url TEXT, legacy_id TEXT, archived_at TEXT, UNIQUE (organization_id, legacy_id));
 CREATE TABLE IF NOT EXISTS clients (${base}, name TEXT NOT NULL, company TEXT, email TEXT, phone TEXT, status TEXT NOT NULL DEFAULT 'ativo', category TEXT NOT NULL DEFAULT 'servico', services TEXT NOT NULL DEFAULT '[]', start_date TEXT, logo_url TEXT, notes TEXT, owner_ids TEXT NOT NULL DEFAULT '[]', legacy_id TEXT, archived_at TEXT, UNIQUE (organization_id, legacy_id));
-CREATE TABLE IF NOT EXISTS client_contracts (client_id TEXT PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, contract_value REAL, payment_method TEXT, tax_id TEXT, contact_name TEXT, contract_file_path TEXT, contract_url TEXT, updated_at TEXT NOT NULL DEFAULT ${NOW});
+CREATE TABLE IF NOT EXISTS client_contracts (client_id TEXT PRIMARY KEY REFERENCES clients(id) ON DELETE CASCADE, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, contract_value REAL, payment_method TEXT, tax_id TEXT, contact_name TEXT, contract_file_path TEXT, contract_url TEXT, contract_status TEXT NOT NULL DEFAULT 'pendente', signed_at TEXT, expires_at TEXT, updated_at TEXT NOT NULL DEFAULT ${NOW});
 CREATE TABLE IF NOT EXISTS organization_members (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, role TEXT NOT NULL DEFAULT 'collaborator', status TEXT NOT NULL DEFAULT 'active', can_view_finance INTEGER NOT NULL DEFAULT 0, client_id TEXT REFERENCES clients(id) ON DELETE SET NULL, access TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT ${NOW}, UNIQUE (organization_id, user_id));
 CREATE TABLE IF NOT EXISTS invitations (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, email TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'collaborator', client_id TEXT REFERENCES clients(id) ON DELETE CASCADE, can_view_finance INTEGER NOT NULL DEFAULT 0, access TEXT NOT NULL DEFAULT '{}', token TEXT NOT NULL UNIQUE, invited_by TEXT, expires_at TEXT NOT NULL, accepted_at TEXT, created_at TEXT NOT NULL DEFAULT ${NOW});
 CREATE TABLE IF NOT EXISTS projects (${base}, client_id TEXT REFERENCES clients(id) ON DELETE SET NULL, name TEXT NOT NULL, description TEXT, category TEXT, status TEXT NOT NULL DEFAULT 'pendente', priority TEXT NOT NULL DEFAULT 'normal', start_date TEXT, deadline TEXT, owner_ids TEXT NOT NULL DEFAULT '[]', briefing_id TEXT, legacy_id TEXT, archived_at TEXT, UNIQUE (organization_id, legacy_id));
@@ -40,7 +40,10 @@ CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, bucket TEXT NOT NULL, d
 /** Colunas novas em bancos locais antigos (versão do esquema em que entraram). Aplicadas na abertura do banco. */
 export const ADDED_COLUMNS: Array<[table: string, column: string, definition: string]> = [
   ['organization_members', 'access', "TEXT NOT NULL DEFAULT '{}'"],
-  ['invitations', 'access', "TEXT NOT NULL DEFAULT '{}'"]
+  ['invitations', 'access', "TEXT NOT NULL DEFAULT '{}'"],
+  ['client_contracts', 'contract_status', "TEXT NOT NULL DEFAULT 'pendente'"],
+  ['client_contracts', 'signed_at', 'TEXT'],
+  ['client_contracts', 'expires_at', 'TEXT']
 ];
 
 /** Colunas guardadas como JSON e booleanos, por tabela. */

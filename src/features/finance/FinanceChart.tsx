@@ -1,36 +1,104 @@
 import { useId } from 'react';
-import { Area, Bar, CartesianGrid, ComposedChart, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
+import { Area, Bar, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
+import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
 import { compactMoney, money } from '@/utils/format';
 import { EmptyState } from '@/components/ui/Feedback';
 
 interface Point { label: string; entradas: number; saidas: number; saldo: number }
 
-/** Entradas × saídas × saldo acumulado (área com gradiente), com tooltip em reais e tabela acessível. */
-export function FinanceChart({ data, title }: { data: Point[]; title: string }) {
-  const gradient = `saldo-${useId().replace(/:/g, '')}`;
-  if (!data.some(point => point.entradas || point.saidas)) return <EmptyState title="Sem movimentações no período" text="Os lançamentos pagos aparecem aqui por semana." />;
+// Cores das séries validadas para daltonismo e contraste (tokens --chart-in e --chart-out em index.css).
+const SERIES = [
+  { key: 'entradas', label: 'Entradas', color: 'var(--chart-in)' },
+  { key: 'saidas', label: 'Saídas', color: 'var(--chart-out)' }
+] as const;
+
+/** Marcador da legenda e do tooltip: barra para entradas e saídas, linha para o saldo. */
+function Swatch({ color, line = false }: { color: string; line?: boolean }) {
+  return line
+    ? <span aria-hidden className="inline-block h-0.5 w-3.5 shrink-0 rounded-full" style={{ background: color }} />
+    : <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-[3px]" style={{ background: color }} />;
+}
+
+function ChartTooltip({ active, payload, label }: TooltipContentProps<ValueType, NameType>) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0].payload as Point;
+  const result = point.entradas - point.saidas;
   return (
-    <figure className="grid gap-3">
+    <div className="grid min-w-52 gap-2 rounded-2xl border border-[var(--outline)] bg-[var(--surface-2)] p-3 text-[13px] text-[var(--ink)] shadow-[var(--shadow-2)]">
+      <strong className="font-display text-[14px] font-medium">Semana {label}</strong>
+      {SERIES.map(series => (
+        <span key={series.key} className="flex items-center justify-between gap-4">
+          <span className="flex items-center gap-2 text-[var(--muted)]"><Swatch color={series.color} />{series.label}</span>
+          <span className="tabular-nums">{money(point[series.key])}</span>
+        </span>
+      ))}
+      <span className="flex items-center justify-between gap-4 border-t border-[var(--line)] pt-2">
+        <span className="text-[var(--muted)]">Resultado da semana</span>
+        <span className="font-bold tabular-nums">{result > 0 ? '+' : ''}{money(result)}</span>
+      </span>
+      <span className="flex items-center justify-between gap-4">
+        <span className="flex items-center gap-2 text-[var(--muted)]"><Swatch color="var(--ink)" line />Saldo acumulado</span>
+        <span className="tabular-nums">{money(point.saldo)}</span>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * Entradas e saídas por semana (barras) com o saldo acumulado (linha) no mesmo eixo em reais.
+ * Os totais do período ficam no topo e fazem o papel de legenda; a tabela acessível fica em "Ver dados".
+ */
+export function FinanceChart({ data, title }: { data: Point[]; title: string }) {
+  const id = `fc${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  if (!data.some(point => point.entradas || point.saidas)) return <EmptyState title="Sem movimentações no período" text="Os lançamentos pagos aparecem aqui por semana." />;
+  const totalIn = data.reduce((sum, point) => sum + point.entradas, 0);
+  const totalOut = data.reduce((sum, point) => sum + point.saidas, 0);
+  const result = totalIn - totalOut;
+  const negative = data.some(point => point.saldo < 0);
+  const ResultIcon = result >= 0 ? ArrowUpRight : ArrowDownRight;
+  return (
+    <figure className="grid gap-4">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:flex sm:flex-wrap sm:items-end">
+        {SERIES.map(series => (
+          <div key={series.key} className="grid gap-0.5">
+            <dt className="flex items-center gap-2 text-[13px] text-[var(--muted)]"><Swatch color={series.color} />{series.label}</dt>
+            <dd className="font-display text-[22px] font-semibold tabular-nums">{money(series.key === 'entradas' ? totalIn : totalOut)}</dd>
+          </div>
+        ))}
+        <div className="col-span-2 grid gap-0.5 sm:ml-auto sm:text-right">
+          <dt className="flex items-center gap-2 text-[13px] text-[var(--muted)] sm:justify-end"><Swatch color="var(--ink)" line />Resultado do período</dt>
+          <dd className="flex items-center gap-1.5 font-display text-[22px] font-semibold tabular-nums sm:justify-end">
+            <ResultIcon size={20} aria-hidden className={result >= 0 ? 'text-[var(--green)]' : 'text-[var(--red)]'} />
+            <span>{result > 0 ? '+' : ''}{money(result)}</span>
+            <span className="sr-only">{result >= 0 ? '(positivo)' : '(negativo)'}</span>
+          </dd>
+        </div>
+      </dl>
       <div className="h-72" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 8, right: 8, left: 8, bottom: 0 }}>
+          <ComposedChart data={data} margin={{ top: 12, right: 4, left: 0, bottom: 0 }} barGap={2} barCategoryGap="28%">
             <defs>
-              <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+              {SERIES.map(series => (
+                <linearGradient key={series.key} id={`${id}-${series.key}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={series.color} stopOpacity={1} />
+                  <stop offset="100%" stopColor={series.color} stopOpacity={0.55} />
+                </linearGradient>
+              ))}
+              <linearGradient id={`${id}-saldo`} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="var(--ink)" stopOpacity={0.14} />
+                <stop offset="100%" stopColor="var(--ink)" stopOpacity={0} />
               </linearGradient>
             </defs>
-            <CartesianGrid stroke="var(--line)" vertical={false} />
-            <XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
-            <YAxis tickFormatter={compactMoney} tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} width={72} />
-            <Tooltip formatter={value => money(Number(value))}
-              contentStyle={{ background: 'var(--surface-2)', border: '1px solid var(--outline)', borderRadius: 16, color: 'var(--ink)', boxShadow: 'var(--shadow-2)' }}
-              cursor={{ stroke: 'var(--muted)', strokeDasharray: '4 4' }} />
-            <Legend wrapperStyle={{ fontSize: 12 }} iconType="circle" />
-            <Bar dataKey="entradas" name="Entradas" fill="var(--brand)" radius={[8, 8, 0, 0]} maxBarSize={22} />
-            <Bar dataKey="saidas" name="Saídas" fill="var(--line-strong)" radius={[8, 8, 0, 0]} maxBarSize={22} />
-            <Area dataKey="saldo" name="Saldo acumulado" stroke="var(--accent)" strokeWidth={2.5} fill={`url(#${gradient})`} type="monotone" dot={false}
-              activeDot={{ r: 6, fill: 'var(--accent)', stroke: 'var(--surface-1)', strokeWidth: 3 }} />
+            <CartesianGrid stroke="var(--line)" strokeDasharray="3 5" vertical={false} />
+            <XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={8} />
+            <YAxis tickFormatter={compactMoney} tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} width={64} />
+            {negative && <ReferenceLine y={0} stroke="var(--line-strong)" />}
+            <Tooltip content={props => <ChartTooltip {...props} />} cursor={{ fill: 'var(--hover)', radius: 12 }} />
+            <Area dataKey="saldo" name="Saldo acumulado" type="monotone" stroke="var(--ink)" strokeWidth={2} fill={`url(#${id}-saldo)`}
+              dot={{ r: 4, fill: 'var(--ink)', stroke: 'var(--surface-1)', strokeWidth: 2 }}
+              activeDot={{ r: 6, fill: 'var(--ink)', stroke: 'var(--surface-1)', strokeWidth: 2 }} />
+            {SERIES.map(series => <Bar key={series.key} dataKey={series.key} name={series.label} fill={`url(#${id}-${series.key})`} radius={[4, 4, 0, 0]} maxBarSize={20} />)}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

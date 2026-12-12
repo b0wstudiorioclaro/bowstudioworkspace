@@ -1,11 +1,12 @@
-import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { LogOut, Upload } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { LogOut } from 'lucide-react';
 import { friendlyError, supabase } from '@/lib/supabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
+import { PhotoButton } from '@/components/ui/PhotoButton';
 import { Avatar, PageHeader, Panel } from '@/components/ui/Layout';
 import { ROLE } from '@/utils/labels';
 
@@ -24,20 +25,6 @@ export default function ProfilePage() {
     setBusy('');
     if (error) notify(friendlyError(error), { error: true }); else { notify('Perfil atualizado'); void refreshProfile(); }
   };
-  const uploadAvatar = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) return;
-    if (!/^image\/(png|jpe?g|webp)$/.test(file.type) || file.size > 2 * 1024 * 1024) { notify('Use uma imagem PNG, JPG ou WebP de até 2 MB.', { error: true }); return; }
-    setBusy('avatar');
-    const path = `${user!.id}/avatar-${Date.now()}.${file.type.split('/')[1]}`;
-    const upload = await supabase.storage.from('avatars').upload(path, file, { upsert: true, contentType: file.type });
-    if (upload.error) { setBusy(''); notify(friendlyError(upload.error), { error: true }); return; }
-    const url = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
-    const { error } = await supabase.from('profiles').update({ avatar_url: url }).eq('id', user!.id);
-    setBusy('');
-    if (error) notify(friendlyError(error), { error: true }); else { notify('Foto atualizada'); void refreshProfile(); }
-  };
   const changePassword = async (event: FormEvent) => {
     event.preventDefault();
     if (password.length < 8) { notify('Use pelo menos 8 caracteres.', { error: true }); return; }
@@ -55,7 +42,7 @@ export default function ProfilePage() {
           <div className="mb-4 flex items-center gap-4">
             <Avatar name={profile?.full_name || user?.email || '?'} src={profile?.avatar_url} size={64} />
             <div className="grid gap-1"><strong>{user?.email}</strong><small className="text-[var(--muted)]">{ROLE[membership.role]} em {membership.organization?.name}</small>
-              <label className="btn cursor-pointer justify-self-start"><Upload size={15} aria-hidden />{busy === 'avatar' ? 'Enviando…' : 'Trocar foto'}<input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={uploadAvatar} /></label></div>
+              <PhotoButton className="justify-self-start" /></div>
           </div>
           <form onSubmit={saveName} className="grid gap-3"><TextField label="Nome" required value={name} onChange={event => setName(event.target.value)} /><Button variant="primary" type="submit" loading={busy === 'name'} className="justify-self-start">Salvar</Button></form>
         </Panel>
