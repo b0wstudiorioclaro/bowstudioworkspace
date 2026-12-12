@@ -41,8 +41,6 @@ export default function LoginPage() {
       footer={<>Ainda não tem conta? <Link to="/criar-conta">Criar conta</Link></>}
       note={isLocalMode ? 'Modo local: os dados ficam salvos neste navegador.' : 'O acesso à organização é liberado por convite.'}>
       {expired && <ErrorBanner message="Sua sessão expirou. Entre novamente para continuar." />}
-      <GoogleButton onError={setError} />
-      <AuthDivider />
       <form onSubmit={submit} className="grid gap-5" noValidate>
         <TextField label={isLocalMode ? 'Usuário ou e-mail' : 'E-mail'} type={isLocalMode ? 'text' : 'email'} autoCapitalize="none" spellCheck={false} autoComplete="username" placeholder={isLocalMode ? "Seu usuário ou e-mail" : "Seu e-mail"} autoFocus={!email} required value={email} onChange={event => setEmail(event.target.value)} disabled={loading} />
         <div className="relative">
@@ -55,6 +53,8 @@ export default function LoginPage() {
         <Link to="/recuperar-senha" className="justify-self-center py-1 text-[15px] !font-bold">Esqueci minha senha</Link>
         <Button variant="primary" type="submit" loading={loading} className="w-full">{loading ? 'Entrando…' : 'Entrar'}</Button>
       </form>
+      <AuthDivider />
+      <GoogleButton onError={setError} />
     </AuthLayout>
   );
 }
