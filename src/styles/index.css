@@ -73,14 +73,17 @@
 }
 
 @layer base {
-  html { min-height: 100%; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 14px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
+  html { min-height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; overflow-x: clip; }
+  body { margin: 0; overflow-x: clip; -webkit-tap-highlight-color: transparent; background: var(--bg); color: var(--ink); font: 400 14px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; }
   h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 600; line-height: 1.15; margin: 0; text-wrap: balance; }
   h1 { font-size: clamp(28px, 3.2vw, 40px); letter-spacing: -.015em; }
   h2 { font-size: clamp(19px, 1.6vw, 22px); letter-spacing: -.005em; }
   h3 { font-size: 17px; }
   p { text-wrap: pretty; }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Títulos recebem foco por código na troca de tela (para leitores de tela) e não desenham contorno. */
+  [tabindex="-1"]:focus { outline: none; }
+  img, video, canvas { max-width: 100%; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; opacity: .55; }
   a { color: var(--accent); }
@@ -143,6 +146,10 @@
 .grainient canvas { display: block; width: 100%; height: 100%; opacity: var(--grainient-opacity); }
 .grainient[data-rendering="webgl"] { background-image: none; }
 
+/* No celular, campos com menos de 16px fazem o iOS aplicar zoom ao focar, e o zoom não volta sozinho. */
+@media (max-width: 1023px) {
+  .control, input:not([type="checkbox"], [type="radio"], [type="range"]), select, textarea { font-size: 16px; }
+}
 @media (max-width: 720px) {
   .data-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .data-table, .data-table tbody, .data-table tr { display: block; }

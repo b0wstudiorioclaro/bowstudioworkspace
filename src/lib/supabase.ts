@@ -27,7 +27,7 @@ const messages: Record<string, string> = {
   'User already registered': 'Este e-mail já tem conta. Entre com sua senha.',
   'Password should be at least 6 characters': 'A senha precisa ter pelo menos 8 caracteres.',
   'New password should be different from the old password.': 'A nova senha precisa ser diferente da anterior.',
-  'Email rate limit exceeded': 'Muitos e-mails enviados. Aguarde alguns minutos.',
+  'email rate limit exceeded': 'O limite de envio de e-mails de confirmação foi atingido. Tente de novo em cerca de 1 hora ou avise o administrador.',
   'For security purposes, you can only request this after': 'Por segurança, aguarde alguns segundos antes de pedir de novo.',
   'Failed to fetch': 'Sem conexão com o servidor. Confira sua internet.',
   'JWT expired': 'Sua sessão expirou. Entre novamente.'
@@ -37,7 +37,8 @@ const messages: Record<string, string> = {
 export function friendlyError(error: unknown): string {
   const raw = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String((error as { message: unknown }).message) : String(error ?? '');
   const code = typeof error === 'object' && error && 'code' in error ? String((error as { code: unknown }).code) : '';
-  for (const [needle, text] of Object.entries(messages)) if (raw.includes(needle)) return text;
+  const lower = raw.toLowerCase();
+  for (const [needle, text] of Object.entries(messages)) if (lower.includes(needle.toLowerCase())) return text;
   if (raw.includes('row-level security')) return 'Seu perfil não tem permissão para esta ação.';
   if (code === '23505' && !raw) return 'Já existe um registro com estes dados.';
   if (code === '23503' && !raw) return 'Este registro está vinculado a outro e não pode ser alterado assim.';

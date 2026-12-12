@@ -59,9 +59,9 @@ export default function CalendarPage() {
       {(tasks.error || events.error) && <div className="mb-4"><ErrorBanner message={tasks.error || events.error} /></div>}
       <Panel>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex w-full items-center gap-1 sm:w-auto sm:gap-2">
             <Button iconOnly label="Mês anterior" icon={<ChevronLeft size={16} />} onClick={() => shift(-1)} />
-            <strong className="min-w-40 text-center capitalize">{first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</strong>
+            <strong className="min-w-0 flex-1 text-center first-letter:uppercase sm:min-w-40 sm:flex-none">{first.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })}</strong>
             <Button iconOnly label="Próximo mês" icon={<ChevronRight size={16} />} onClick={() => shift(1)} />
             <Button variant="ghost" onClick={() => setMonth(today().slice(0, 7))}>Hoje</Button>
           </div>
