@@ -15,6 +15,7 @@ No painel do projeto, abra **SQL Editor** e rode, **nesta ordem**, o conteúdo d
 2. `20261208000200_security.sql`
 3. `20261208000300_functions.sql`
 4. `20261211000100_access_by_area.sql`
+5. `20261212000100_grants.sql` (dá às pessoas logadas acesso às tabelas, que o RLS filtra; projetos novos do Supabase não liberam isso sozinhos)
 
 Pelo terminal, a alternativa é a CLI: `npx supabase login`, `npx supabase link --project-ref <id-do-projeto>` e `npx supabase db push`.
 
