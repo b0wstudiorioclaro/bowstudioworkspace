@@ -8,12 +8,15 @@ export type TransactionStatus = 'pending' | 'paid' | 'cancelled';
 export type LeadStage = 'novo' | 'primeiro_contato' | 'reuniao' | 'diagnostico' | 'proposta' | 'negociacao' | 'fechado' | 'perdido';
 export type ApprovalStatus = 'pending' | 'approved' | 'changes_requested';
 
+/** Acesso por área definido pelos sócios (espelha organization_members.access). */
+export type AccessMap = Partial<Record<'demandas' | 'clientes' | 'briefings' | 'agenda' | 'social' | 'trafego' | 'landing' | 'crm' | 'financeiro' | 'equipe', 'none' | 'view' | 'edit'>>;
+
 interface Row { id: string; organization_id: string; created_at: string; updated_at?: string }
 
 export interface Organization { id: string; name: string; slug: string | null; logo_url: string | null; settings: Record<string, unknown>; created_at: string }
-export interface Membership { id: string; organization_id: string; user_id: string; role: OrgRole; status: 'active' | 'invited' | 'disabled'; can_view_finance: boolean; client_id: string | null; organization?: Organization }
+export interface Membership { id: string; organization_id: string; user_id: string; role: OrgRole; status: 'active' | 'invited' | 'disabled'; can_view_finance: boolean; client_id: string | null; access: AccessMap; organization?: Organization }
 export interface Profile { id: string; full_name: string; avatar_url: string | null }
-export interface Invitation extends Row { email: string; role: OrgRole; client_id: string | null; can_view_finance: boolean; token: string; expires_at: string; accepted_at: string | null }
+export interface Invitation extends Row { email: string; role: OrgRole; client_id: string | null; can_view_finance: boolean; access: AccessMap; token: string; expires_at: string; accepted_at: string | null }
 export interface TeamMember extends Row { user_id: string | null; name: string; role_title: string | null; skills: string | null; photo_url: string | null; archived_at: string | null }
 export interface Client extends Row { name: string; company: string | null; email: string | null; phone: string | null; status: 'ativo' | 'pausado' | 'encerrado'; category: 'servico' | 'projeto'; services: string[]; start_date: string | null; logo_url: string | null; notes: string | null; archived_at: string | null }
 export interface ClientContract { client_id: string; organization_id: string; contract_value: number | null; payment_method: string | null; tax_id: string | null; contact_name: string | null; contract_url: string | null }

@@ -38,7 +38,7 @@ export default function SocialPage() {
   return (
     <>
       <PageHeader title="Social Media" description="Planejamento editorial por etapa, com prévia da legenda e data de publicação."
-        actions={can.manage && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Planejar conteúdo</Button>} />
+        actions={(can.edit('social') && can.manage) && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Planejar conteúdo</Button>} />
       {tasks.error && <div className="mb-4"><ErrorBanner message={tasks.error} onRetry={tasks.reload} /></div>}
       <div className="mb-4 overflow-x-auto"><Segmented label="Etapa" value={stage} onChange={setStage} options={[{ value: 'todas', label: 'Todas' }, ...STAGES.map(value => ({ value, label: value }))]} /></div>
       {tasks.loading ? <Skeleton rows={5} /> : !contents.length ? <Panel><EmptyState title="Nenhum conteúdo nesta etapa" text="Planeje um conteúdo para começar o calendário editorial." /></Panel> : (
@@ -51,7 +51,7 @@ export default function SocialPage() {
                 <small className="text-[var(--muted)]">{lookups.clientName(task.client_id)} · {task.editorial?.stage || 'Planejamento'} · {task.editorial?.scheduled_at ? `Agendado para ${dateTime(task.editorial.scheduled_at)}` : 'Sem data de publicação'}</small>
                 {task.editorial?.copy && <p className="line-clamp-4 rounded-2xl bg-[var(--surface-2)] p-3 text-[13px] whitespace-pre-line">{task.editorial.copy}</p>}
                 {task.editorial?.published_at && <p className="text-[13px] text-[var(--green)]">Publicado em {dateTime(task.editorial.published_at)}</p>}
-                {can.manage && (
+                {(can.edit('social') && can.manage) && (
                   <div className="flex flex-wrap gap-2">
                     <Button icon={<Pencil size={16} />} onClick={() => setEditing(task)}>Editar</Button>
                     {!task.editorial?.published_at && <Button variant="primary" icon={<CheckCircle2 size={16} />} onClick={() => void publish(task)}>Registrar publicação</Button>}

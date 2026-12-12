@@ -51,7 +51,7 @@ export default function BriefingsPage() {
     { key: 'actions', label: 'Ações', className: 'w-px', render: row => (
       <div className="flex gap-1">
         {!row.responded_at && !row.closed_at && <Button variant="ghost" iconOnly label={`Enviar ${row.title}`} icon={<Send size={16} />} onClick={() => setSharing(row)} />}
-        {can.manage && <Button variant="ghost" iconOnly label={`Excluir ${row.title}`} icon={<Trash2 size={16} />} onClick={() => void remove(row)} />}
+        {can.edit('briefings') && <Button variant="ghost" iconOnly label={`Excluir ${row.title}`} icon={<Trash2 size={16} />} onClick={() => void remove(row)} />}
       </div>
     ) }
   ];
@@ -59,8 +59,8 @@ export default function BriefingsPage() {
   return (
     <>
       <PageHeader title="Briefings" description="Envie o questionário, o cliente responde pelo link e as respostas voltam para cá."
-        actions={can.manage && <Button variant="primary" icon={<ClipboardList size={17} />} onClick={() => setCreating([])}>Novo briefing</Button>} />
-      {can.manage && (
+        actions={can.edit('briefings') && <Button variant="primary" icon={<ClipboardList size={17} />} onClick={() => setCreating([])}>Novo briefing</Button>} />
+      {can.edit('briefings') && (
         <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-5">
           {[...BRIEFING_TYPES.map(type => ({ ...type, types: [type.id] })), { id: 'all', label: 'Completo', summary: 'Os quatro questionários em um único link.', types: ALL_TYPES }].map(item => {
             const Icon = item.id === 'all' ? ClipboardList : ICONS[item.id as BriefingType];

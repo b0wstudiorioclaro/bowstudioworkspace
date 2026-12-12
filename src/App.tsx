@@ -7,6 +7,7 @@ import { ToastProvider } from '@/contexts/ToastContext';
 import { ConfirmProvider } from '@/components/ui/Confirm';
 import { Skeleton } from '@/components/ui/Feedback';
 import { AppLayout } from '@/layouts/AppLayout';
+import { routeRule } from '@/layouts/navigation';
 import type { Permissions } from '@/utils/permissions';
 import { SetupPage } from '@/pages/SetupPage';
 
@@ -84,21 +85,21 @@ function AppRoutes() {
         <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
         <Route element={<Protected />}>
           <Route index element={<DashboardPage />} />
-          <Route path="quadro" element={<Allow when={can => can.staff}><BoardPage /></Allow>} />
+          <Route path="quadro" element={<Allow when={routeRule('/quadro')}><BoardPage /></Allow>} />
           <Route path="demandas" element={<TasksPage />} />
-          <Route path="clientes" element={<Allow when={can => can.staff}><ClientsPage /></Allow>} />
-          <Route path="projetos" element={<ProjectsPage />} />
-          <Route path="briefings" element={<Allow when={can => can.staff}><BriefingsPage /></Allow>} />
-          <Route path="briefings/:id" element={<Allow when={can => can.staff}><BriefingDetailPage /></Allow>} />
-          <Route path="calendario" element={<Allow when={can => can.staff}><CalendarPage /></Allow>} />
-          <Route path="aprovacoes" element={<ApprovalsPage />} />
-          <Route path="social" element={<Allow when={can => can.staff}><SocialPage /></Allow>} />
-          <Route path="trafego" element={<TrafficPage />} />
-          <Route path="landing-pages" element={<LandingPagesPage />} />
-          <Route path="crm" element={<Allow when={can => can.crm}><CrmPage /></Allow>} />
-          <Route path="financeiro" element={<Allow when={can => can.finance}><FinancePage /></Allow>} />
-          <Route path="relatorios" element={<Allow when={can => can.finance}><ReportsPage /></Allow>} />
-          <Route path="equipe" element={<Allow when={can => can.staff}><TeamPage /></Allow>} />
+          <Route path="clientes" element={<Allow when={routeRule('/clientes')}><ClientsPage /></Allow>} />
+          <Route path="projetos" element={<Allow when={routeRule('/projetos')}><ProjectsPage /></Allow>} />
+          <Route path="briefings" element={<Allow when={routeRule('/briefings')}><BriefingsPage /></Allow>} />
+          <Route path="briefings/:id" element={<Allow when={routeRule('/briefings')}><BriefingDetailPage /></Allow>} />
+          <Route path="calendario" element={<Allow when={routeRule('/calendario')}><CalendarPage /></Allow>} />
+          <Route path="aprovacoes" element={<Allow when={routeRule('/aprovacoes')}><ApprovalsPage /></Allow>} />
+          <Route path="social" element={<Allow when={routeRule('/social')}><SocialPage /></Allow>} />
+          <Route path="trafego" element={<Allow when={routeRule('/trafego')}><TrafficPage /></Allow>} />
+          <Route path="landing-pages" element={<Allow when={routeRule('/landing-pages')}><LandingPagesPage /></Allow>} />
+          <Route path="crm" element={<Allow when={routeRule('/crm')}><CrmPage /></Allow>} />
+          <Route path="financeiro" element={<Allow when={routeRule('/financeiro')}><FinancePage /></Allow>} />
+          <Route path="relatorios" element={<Allow when={routeRule('/relatorios')}><ReportsPage /></Allow>} />
+          <Route path="equipe" element={<Allow when={routeRule('/equipe')}><TeamPage /></Allow>} />
           <Route path="notificacoes" element={<NotificationsPage />} />
           <Route path="configuracoes" element={<SettingsPage />} />
           <Route path="perfil" element={<ProfilePage />} />

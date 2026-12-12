@@ -1,7 +1,7 @@
 // Cliente local: SQLite (sql.js) no navegador com a mesma interface do cliente Supabase usada pelas telas.
 // O arquivo do banco fica salvo no IndexedDB deste navegador.
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
-import { AUDITED, BOOL_COLUMNS, DDL, EMBED_KEYS, JSON_COLUMNS, PRIMARY_KEY, SCHEMA_VERSION } from '@/lib/local/schema';
+import { ADDED_COLUMNS, AUDITED, BOOL_COLUMNS, DDL, EMBED_KEYS, JSON_COLUMNS, PRIMARY_KEY, SCHEMA_VERSION } from '@/lib/local/schema';
 
 type Row = Record<string, unknown>;
 interface Result<T = unknown> { data: T | null; error: LocalError | null; count?: number | null }
@@ -49,7 +49,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
     const SQL = await initSqlJs(sqlConfig());
     const saved = options.initial || await idb<Uint8Array>('readonly', store => store.get(FILE)).catch(() => undefined);
     db = saved ? new SQL.Database(saved) : new SQL.Database();
-    db.exec(DDL);
+    db.exec(DDL); upgradeSchema();
     if (!one('SELECT value FROM meta WHERE key = ?', ['seeded'])) await seed();
     db.run('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', ['schema', String(SCHEMA_VERSION)]);
     for (const row of all('SELECT path, data_url FROM files')) files.set(String(row.path), String(row.data_url));
@@ -123,6 +123,13 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
       db.run('INSERT INTO notifications (id, organization_id, user_id, title, message, link) VALUES (?, ?, ?, ?, ?, ?)', [uuid(), org, String(member.user_id), title, message, link]);
     }
   };
+
+  // Bancos criados por versões anteriores ganham as colunas novas sem perder dados.
+  function upgradeSchema() {
+    for (const [table, column, definition] of ADDED_COLUMNS) {
+      if (!all(`PRAGMA table_info(${table})`).some(row => row.name === column)) db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+    }
+  }
 
   async function seed() {
     // Primeiro acesso: usuário admin (senha admin) como owner da organização BØW Studio.
@@ -278,7 +285,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
     accept_invitation: ({ invite_token }) => {
       const user = currentUser(); const invite = one('SELECT * FROM invitations WHERE token = ? AND accepted_at IS NULL', [String(invite_token)]);
       if (!user || !invite) throw new LocalError('Convite inválido ou expirado.');
-      db.run('INSERT OR IGNORE INTO organization_members (id, organization_id, user_id, role, client_id, can_view_finance) VALUES (?, ?, ?, ?, ?, ?)', [uuid(), String(invite.organization_id), user, String(invite.role), invite.client_id as SqlValue, Number(invite.can_view_finance)]);
+      db.run('INSERT OR IGNORE INTO organization_members (id, organization_id, user_id, role, client_id, can_view_finance, access) VALUES (?, ?, ?, ?, ?, ?, ?)', [uuid(), String(invite.organization_id), user, String(invite.role), invite.client_id as SqlValue, Number(invite.can_view_finance), String(invite.access ?? '{}')]);
       db.run('UPDATE invitations SET accepted_at = ? WHERE id = ?', [now(), String(invite.id)]);
       return invite.organization_id;
     },
@@ -299,17 +306,17 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
       notifyRoles(String(briefing.organization_id), ['owner', 'admin', 'manager'], 'Briefing respondido', String(briefing.title), `/briefings/${briefing.id}`);
       return null;
     },
-    local_create_user: async ({ organization_id, email, full_name, password, role, client_id, can_view_finance }) => {
-      if (!currentUser() || one("SELECT role FROM organization_members WHERE organization_id = ? AND user_id = ? AND role = 'owner'", [String(organization_id), currentUser()]) === undefined) throw new LocalError('Somente o owner cria acessos.', '42501');
+    local_create_user: async ({ organization_id, email, full_name, password, role, client_id, can_view_finance, access }) => {
+      if (!currentUser() || one("SELECT role FROM organization_members WHERE organization_id = ? AND user_id = ? AND role = 'owner'", [String(organization_id), currentUser()]) === undefined) throw new LocalError('Somente os sócios criam acessos.', '42501');
       const id = uuid(), salt = token(), login = String(email).trim().toLowerCase();
       db.run('INSERT INTO users (id, email, username, password_hash, salt) VALUES (?, ?, ?, ?, ?)', [id, login.includes('@') ? login : `${login}@local`, login.includes('@') ? null : login, await hashPassword(String(password), salt), salt]);
       db.run('INSERT INTO profiles (id, full_name) VALUES (?, ?)', [id, String(full_name)]);
-      db.run('INSERT INTO organization_members (id, organization_id, user_id, role, client_id, can_view_finance) VALUES (?, ?, ?, ?, ?, ?)', [uuid(), String(organization_id), id, String(role), (client_id as string) || null, can_view_finance ? 1 : 0]);
+      db.run('INSERT INTO organization_members (id, organization_id, user_id, role, client_id, can_view_finance, access) VALUES (?, ?, ?, ?, ?, ?, ?)', [uuid(), String(organization_id), id, String(role), (client_id as string) || null, can_view_finance ? 1 : 0, JSON.stringify(access && typeof access === 'object' ? access : {})]);
       if (role !== 'client') db.run('INSERT INTO team_members (id, organization_id, user_id, name) VALUES (?, ?, ?, ?)', [uuid(), String(organization_id), id, String(full_name)]);
       return id;
     },
     local_reset_password: async ({ organization_id, user_id, password }) => {
-      if (one("SELECT role FROM organization_members WHERE organization_id = ? AND user_id = ? AND role = 'owner'", [String(organization_id), currentUser()]) === undefined) throw new LocalError('Somente o owner redefine senhas.', '42501');
+      if (one("SELECT role FROM organization_members WHERE organization_id = ? AND user_id = ? AND role = 'owner'", [String(organization_id), currentUser()]) === undefined) throw new LocalError('Somente os sócios redefinem senhas.', '42501');
       const salt = token();
       db.run('UPDATE users SET password_hash = ?, salt = ? WHERE id = ?', [await hashPassword(String(password), salt), salt, String(user_id)]);
       return null;
@@ -374,7 +381,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
         db.run('INSERT INTO users (id, email, password_hash, salt) VALUES (?, ?, ?, ?)', [id, login, await hashPassword(password, salt), salt]);
         db.run('INSERT INTO profiles (id, full_name) VALUES (?, ?)', [id, opts?.data?.full_name || login.split('@')[0]]);
         for (const invite of invites) {
-          db.run('INSERT OR IGNORE INTO organization_members (id, organization_id, user_id, role, client_id, can_view_finance) VALUES (?, ?, ?, ?, ?, ?)', [uuid(), String(invite.organization_id), id, String(invite.role), invite.client_id as SqlValue, Number(invite.can_view_finance)]);
+          db.run('INSERT OR IGNORE INTO organization_members (id, organization_id, user_id, role, client_id, can_view_finance, access) VALUES (?, ?, ?, ?, ?, ?, ?)', [uuid(), String(invite.organization_id), id, String(invite.role), invite.client_id as SqlValue, Number(invite.can_view_finance), String(invite.access ?? '{}')]);
           db.run('UPDATE invitations SET accepted_at = ? WHERE id = ?', [now(), String(invite.id)]);
         }
         changed(['users']);
@@ -410,7 +417,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
       const SQL = await initSqlJs(sqlConfig());
       const next = new SQL.Database(bytes);
       if (!next.exec("SELECT name FROM sqlite_master WHERE name = 'organizations'").length) throw new LocalError('Este arquivo não é um banco do BØW Studio.');
-      db.close(); db = next; db.exec(DDL);
+      db.close(); db = next; db.exec(DDL); upgradeSchema();
       await idb('readwrite', store => store.put(db.export(), FILE));
       broadcast?.postMessage({ tables: [] });
     },

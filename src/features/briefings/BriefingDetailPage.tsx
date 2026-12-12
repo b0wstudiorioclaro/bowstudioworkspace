@@ -99,10 +99,10 @@ export default function BriefingDetailPage() {
         actions={<>
           <Link className="btn btn-ghost" to="/briefings"><ArrowLeft size={16} aria-hidden />Briefings</Link>
           {!response && !briefing.closed_at && <Button icon={<Send size={16} />} onClick={() => setSharing(true)}>Enviar link</Button>}
-          {can.manage && !response && (briefing.closed_at
+          {can.edit('briefings') && !response && (briefing.closed_at
             ? <Button icon={<RotateCcw size={16} />} loading={busy === 'reopen'} onClick={() => run('reopen', () => patch({ closed_at: null, expires_at: briefing.expires_at && briefing.expires_at >= today() ? briefing.expires_at : shiftDay(today(), 7) }), 'Link reaberto')}>Reabrir link</Button>
             : <Button variant="ghost" icon={<XCircle size={16} />} loading={busy === 'close'} onClick={() => run('close', () => patch({ closed_at: new Date().toISOString() }), 'Link encerrado')}>Encerrar link</Button>)}
-          {can.manage && <Button variant="danger" icon={<Trash2 size={16} />} onClick={remove}>Excluir</Button>}
+          {can.edit('briefings') && <Button variant="danger" icon={<Trash2 size={16} />} onClick={remove}>Excluir</Button>}
         </>} />
       {error && <ErrorBanner message={error} onRetry={load} />}
       <div className="grid gap-4">
@@ -117,7 +117,7 @@ export default function BriefingDetailPage() {
         </Panel>
         {response ? (
           <>
-            {can.manage && (
+            {can.edit('briefings') && (
               <Panel title="Próximos passos">
                 <div className="flex flex-wrap gap-2">
                   {!briefing.project_id && <Button variant="primary" icon={<FolderPlus size={16} />} loading={busy === 'project'} onClick={createProject}>Criar projeto</Button>}

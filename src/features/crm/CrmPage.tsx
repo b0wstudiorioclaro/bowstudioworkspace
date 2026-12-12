@@ -35,7 +35,7 @@ export default function CrmPage() {
   return (
     <>
       <PageHeader title="CRM Comercial" description="Oportunidades por etapa, próximos contatos e conversão."
-        actions={can.admin && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Nova oportunidade</Button>} />
+        actions={can.edit('crm') && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Nova oportunidade</Button>} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Em negociação" value={money(sum(pipeline))} detail={`${pipeline.length} oportunidades`} />
         <Kpi label="Fechado" value={money(sum(won))} detail={`${won.length} contratos`} tone="green" />
@@ -57,7 +57,7 @@ export default function CrmPage() {
                       <strong>{lead.company}</strong>
                       <small className="text-[var(--muted)]">{lead.contact || 'Sem contato'} · {lead.service || 'Sem serviço'}</small>
                       <small className="tabular-nums">{money(lead.value)} · {lead.next_contact ? `Contato ${date(lead.next_contact)}` : 'Sem próximo contato'}</small>
-                      {can.admin && (
+                      {can.edit('crm') && (
                         <div className="mt-1 flex items-center gap-1">
                           <label className="sr-only" htmlFor={`stage-${lead.id}`}>Etapa de {lead.company}</label>
                           <select id={`stage-${lead.id}`} className="control !min-h-8 !py-1 text-[13px]" value={lead.stage} onChange={event => void move(lead, event.target.value as LeadStage)}>

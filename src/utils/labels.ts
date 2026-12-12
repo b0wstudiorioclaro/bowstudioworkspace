@@ -17,12 +17,12 @@ export const STATUS: Record<DisplayStatus, { label: string; tone: Tone }> = {
 export const WORK_STATUSES = ['pendente', 'em_andamento', 'esperando_material', 'esperando_retorno', 'em_aprovacao', 'pausado', 'concluido', 'cancelado'] as const;
 
 export const PRIORITY: Record<Priority, string> = { baixa: 'Baixa', normal: 'Normal', alta: 'Alta', urgente: 'Urgente' };
-export const ROLE: Record<OrgRole, string> = { owner: 'Owner', admin: 'Administrador', manager: 'Gestor', collaborator: 'Colaborador', client: 'Cliente' };
+export const ROLE: Record<OrgRole, string> = { owner: 'Sócio', admin: 'Funcionário (administrador)', manager: 'Funcionário (gestor)', collaborator: 'Funcionário', client: 'Cliente' };
 export const ROLE_HINT: Record<OrgRole, string> = {
-  owner: 'Acesso completo, usuários, financeiro e configurações',
-  admin: 'Operação, clientes e projetos',
-  manager: 'Equipes, projetos e demandas',
-  collaborator: 'Vê e executa as demandas atribuídas',
+  owner: 'Vê e edita tudo e decide o acesso de cada pessoa',
+  admin: 'Acesso definido pelos sócios, área por área',
+  manager: 'Acesso definido pelos sócios, área por área',
+  collaborator: 'Acesso definido pelos sócios, área por área',
   client: 'Vê os próprios projetos e aprova materiais'
 };
 export const LEAD_STAGE: Record<LeadStage, string> = { novo: 'Novo lead', primeiro_contato: 'Primeiro contato', reuniao: 'Reunião agendada', diagnostico: 'Diagnóstico', proposta: 'Proposta enviada', negociacao: 'Negociação', fechado: 'Contrato fechado', perdido: 'Perdido' };

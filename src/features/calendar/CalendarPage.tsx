@@ -55,7 +55,7 @@ export default function CalendarPage() {
   return (
     <>
       <PageHeader title="Calendário" description="Demandas, entregas, publicações, reuniões, contatos e vencimentos num só lugar."
-        actions={can.manage && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setCreating(today())}>Nova reunião</Button>} />
+        actions={can.edit('agenda') && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setCreating(today())}>Nova reunião</Button>} />
       {(tasks.error || events.error) && <div className="mb-4"><ErrorBanner message={tasks.error || events.error} /></div>}
       <Panel>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -81,7 +81,7 @@ export default function CalendarPage() {
               const list = items.filter(item => item.day === day);
               return (
                 <div key={day} className={cn('min-h-24 bg-[var(--surface-1)] p-1.5 max-sm:min-h-14', !day.startsWith(month) && 'bg-[var(--bg)] opacity-60', day === today() && '!bg-[var(--accent-soft)]')}>
-                  <button type="button" disabled={!can.manage} onClick={() => setCreating(day)} aria-label={`${date(day)}, ${list.length} itens${can.manage ? '. Criar reunião' : ''}`}
+                  <button type="button" disabled={!can.edit('agenda')} onClick={() => setCreating(day)} aria-label={`${date(day)}, ${list.length} itens${can.edit('agenda') ? '. Criar reunião' : ''}`}
                     className={cn('mb-1 grid size-7 place-items-center rounded-lg text-[13px] font-bold', day === today() && 'bg-[var(--brand)] text-[var(--on-brand)]')}>{Number(day.slice(-2))}</button>
                   <div className="grid gap-1 max-sm:hidden">
                     {list.slice(0, 3).map(item => <span key={`${item.kind}-${item.id}`} className={`badge tone-${KINDS[item.kind].tone} !block truncate !rounded-md text-left`} title={item.label}>{item.time ? `${item.time.slice(0, 5)} ` : ''}{item.label}</span>)}

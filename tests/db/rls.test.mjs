@@ -87,11 +87,11 @@ await check('outra organização não vê nem altera dados de A', async () => {
   await fails(as(ownerB, `insert into public.clients (organization_id, name) values ($1, 'Invasão')`, [orgA]), /row-level security/);
   assert.equal((await as(ownerB, `update public.clients set name = 'x' where organization_id = $1 returning id`, [orgA])).length, 0);
 });
-await check('colaborador vê só a demanda atribuída e só muda o andamento', async () => {
-  const rows = await as(colab, `select title from public.tasks`);
-  assert.deepEqual(rows.map(r => r.title), ['Wireframe']);
-  assert.equal((await as(colab, `update public.tasks set status = 'em_andamento' where id = $1 returning status`, [mine.id]))[0].status, 'em_andamento');
-  await fails(as(colab, `update public.tasks set title = 'Outro' where id = $1`, [mine.id]), /apenas status/);
+await check('funcionário vê todas as demandas (padrão) e não mexe em clientes nem no financeiro', async () => {
+  const rows = await as(colab, `select title from public.tasks order by title`);
+  assert.deepEqual(rows.map(r => r.title), ['Pauta Vértice', 'Wireframe']);
+  assert.equal((await as(colab, `update public.tasks set title = 'Wireframe v2' where id = $1 returning title`, [mine.id]))[0].title, 'Wireframe v2');
+  await as(colab, `update public.tasks set title = 'Wireframe' where id = $1`, [mine.id]);
   await fails(as(colab, `insert into public.clients (organization_id, name) values ($1, 'Novo')`, [orgA]), /row-level security/);
   assert.equal((await as(colab, `select count(*)::int n from public.transactions`))[0].n, 0);
 });
@@ -144,6 +144,47 @@ await check('storage: arquivos só da própria organização', async () => {
   await fails(as(ownerB, `insert into storage.objects (bucket_id, name) values ('org-files', $1)`, [`${orgA}/invasao.pdf`]), /row-level security/);
   assert.equal((await as(ownerB, `select count(*)::int n from storage.objects`))[0].n, 0);
   assert.equal((await as(clientUser, `select count(*)::int n from storage.objects`))[0].n, 1);
+});
+
+// Sócios e acesso por área -------------------------------------------------------------
+await as(owner, `insert into public.invitations (organization_id, email, role) values ($1, 'socio2@bow.test', 'owner')`, [orgA]);
+await as(owner, `insert into public.invitations (organization_id, email, role, access) values ($1, 'restrito@bow.test', 'collaborator', '{"demandas":"view","crm":"view"}')`, [orgA]);
+const partner = await signup('socio2@bow.test'), limited = await signup('restrito@bow.test');
+const [limitedTeam] = (await db.query(`select id from public.team_members where user_id = $1`, [limited])).rows;
+const [assigned] = await as(owner, `insert into public.tasks (organization_id, title, assigned_to) values ($1, 'Arte do post', $2) returning id`, [orgA, limitedTeam.id]);
+await check('existentes mantêm acesso equivalente ao papel e convidados recebem o mapa do convite', async () => {
+  const rows = (await db.query(`select u.email, m.access from public.organization_members m join auth.users u on u.id = m.user_id where m.organization_id = $1`, [orgA])).rows;
+  const by = Object.fromEntries(rows.map(r => [r.email, r.access]));
+  assert.equal(by['fin@bow.test'].financeiro, 'edit');
+  assert.equal(by['gestor@bow.test'].financeiro, 'none');
+  assert.equal(by['restrito@bow.test'].demandas, 'view');
+  assert.ok(limitedTeam, 'convite cria o cadastro da pessoa na equipe');
+});
+await check('segundo sócio entra por convite com acesso total e gerencia acessos', async () => {
+  assert.equal((await db.query(`select role from public.organization_members where user_id = $1`, [partner])).rows[0].role, 'owner');
+  assert.equal((await as(partner, `select count(*)::int n from public.transactions`))[0].n, 1);
+  const [updated] = await as(partner, `update public.organization_members set access = access || '{"financeiro":"view"}' where user_id = $1 returning access`, [manager]);
+  assert.equal(updated.access.financeiro, 'view');
+  assert.equal((await as(manager, `select count(*)::int n from public.transactions`))[0].n, 1);
+  await fails(as(manager, `insert into public.transactions (organization_id, description, type, amount) values ($1, 'x', 'expense', 10)`, [orgA]), /row-level security/);
+});
+await check('funcionário não altera o próprio acesso nem convida', async () => {
+  assert.equal((await as(limited, `update public.organization_members set access = '{"financeiro":"edit"}' where user_id = auth.uid() returning id`)).length, 0);
+  await fails(as(limited, `insert into public.invitations (organization_id, email, role) values ($1, 'x@bow.test', 'owner')`, [orgA]), /row-level security/);
+});
+await check('acesso "ver" lê sem editar; atribuída a ele só muda o andamento', async () => {
+  assert.equal((await as(limited, `select count(*)::int n from public.tasks`))[0].n, 3);
+  assert.equal((await as(limited, `update public.tasks set title = 'x' where id = $1 returning id`, [mine.id])).length, 0);
+  assert.equal((await as(limited, `update public.tasks set status = 'em_andamento' where id = $1 returning status`, [assigned.id]))[0].status, 'em_andamento');
+  await fails(as(limited, `update public.tasks set title = 'Outra' where id = $1`, [assigned.id]), /apenas status/);
+  await fails(as(limited, `insert into public.tasks (organization_id, title) values ($1, 'Nova')`, [orgA]), /row-level security/);
+  assert.equal((await as(limited, `select count(*)::int n from public.leads`))[0].n, 0 + (await db.query(`select count(*)::int n from public.leads where organization_id = $1`, [orgA])).rows[0].n);
+  await fails(as(limited, `insert into public.leads (organization_id, company) values ($1, 'Lead')`, [orgA]), /row-level security/);
+  assert.equal((await as(limited, `select count(*)::int n from public.events`))[0].n, 0);
+});
+await check('sem a área, some a demanda não atribuída', async () => {
+  await as(owner, `update public.organization_members set access = '{}' where user_id = $1`, [limited]);
+  assert.deepEqual((await as(limited, `select title from public.tasks`)).map(r => r.title), ['Arte do post']);
 });
 
 for (const [status, name] of results) console.log(`${status === 'ok' ? '✔' : '✖'} ${name}`);

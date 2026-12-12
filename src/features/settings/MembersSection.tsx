@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Copy, KeyRound, Mail, Trash2, UserPlus } from 'lucide-react';
+import { Copy, KeyRound, Mail, ShieldCheck, Trash2, UserPlus } from 'lucide-react';
 import { appUrl, friendlyError, isLocalMode, supabase } from '@/lib/supabase';
 import { Dialog } from '@/components/ui/Dialog';
 import { useAuth } from '@/contexts/AuthContext';
@@ -8,7 +8,9 @@ import { useToast } from '@/contexts/ToastContext';
 import { useLookups } from '@/hooks/useLookups';
 import { useConfirm } from '@/components/ui/Confirm';
 import { Button } from '@/components/ui/Button';
-import { Checkbox, SelectField, TextField } from '@/components/ui/Field';
+import { SelectField, TextField } from '@/components/ui/Field';
+import { AccessEditor } from '@/features/settings/AccessEditor';
+import { AREAS, DEFAULT_STAFF_ACCESS, levelOf, type AccessMap } from '@/utils/permissions';
 import { Skeleton } from '@/components/ui/Feedback';
 import { Badge } from '@/components/ui/StatusBadge';
 import { date } from '@/utils/format';
@@ -16,11 +18,17 @@ import { ROLE, ROLE_HINT } from '@/utils/labels';
 import type { Invitation, Membership, OrgRole } from '@/types';
 
 type MemberRow = Membership & { profile: { full_name: string } | null };
-const INVITABLE: OrgRole[] = ['admin', 'manager', 'collaborator', 'client'];
+// Sócio vê tudo; funcionário recebe o acesso por área; cliente vê só o que é dele.
+const INVITABLE: OrgRole[] = ['owner', 'collaborator', 'client'];
+const STAFF_ROLES: OrgRole[] = ['admin', 'manager', 'collaborator'];
+/** Mantém a flag antiga em dia com a área financeiro. */
+const financeFlag = (access: AccessMap) => (access.financeiro ?? 'none') !== 'none';
+/** Mapa completo de uma pessoa da equipe (áreas sem valor viram "sem acesso"). */
+const fullAccess = (member: Pick<Membership, 'role' | 'access'>): AccessMap => Object.fromEntries(AREAS.map(area => [area.key, levelOf(member, area.key)]));
 export const inviteLink = (token: string) => `${appUrl()}#/convite/${token}`;
 const inviteMail = (item: Invitation, organization: string) => `mailto:${encodeURIComponent(item.email)}?subject=${encodeURIComponent(`Convite para ${organization} no BØW Studio`)}&body=${encodeURIComponent(`Olá! Você recebeu um convite para ${organization} como ${ROLE[item.role]}.\n\nCrie sua conta por este link (válido até ${date(item.expires_at)}):\n${inviteLink(item.token)}`)}`;
 
-/** Convites e papéis da equipe (somente owner; o RLS também exige owner). */
+/** Convites, papéis e acesso por área (somente sócios; o RLS também exige sócio). */
 export function MembersSection() {
   const { orgId, membership } = useCurrentOrg();
   const { user } = useAuth();
@@ -32,7 +40,8 @@ export function MembersSection() {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<OrgRole>('collaborator');
   const [clientId, setClientId] = useState('');
-  const [finance, setFinance] = useState(false);
+  const [access, setAccess] = useState<AccessMap>(DEFAULT_STAFF_ACCESS);
+  const [editingAccess, setEditingAccess] = useState<{ member: MemberRow; access: AccessMap } | null>(null);
   const [saving, setSaving] = useState(false);
   const [fullName, setFullName] = useState('');
   const [initialPassword, setInitialPassword] = useState('');
@@ -56,20 +65,20 @@ export function MembersSection() {
       // Modo local: sem e-mail, o owner cria o acesso com uma senha inicial.
       if (initialPassword.length < 8) { notify('Use uma senha inicial com pelo menos 8 caracteres.', { error: true }); return; }
       setSaving(true);
-      const { error } = await supabase.rpc('local_create_user', { organization_id: orgId, email, full_name: fullName.trim() || email, password: initialPassword, role, client_id: role === 'client' ? clientId : null, can_view_finance: finance });
+      const { error } = await supabase.rpc('local_create_user', { organization_id: orgId, email, full_name: fullName.trim() || email, password: initialPassword, role, client_id: role === 'client' ? clientId : null, can_view_finance: role === 'collaborator' && financeFlag(access), access: role === 'collaborator' ? access : {} });
       setSaving(false);
       if (error) { notify(friendlyError(error), { error: true }); return; }
       notify('Acesso criado. Passe o usuário e a senha inicial para a pessoa.');
-      setEmail(''); setFullName(''); setInitialPassword(''); setFinance(false); void load();
+      setEmail(''); setFullName(''); setInitialPassword(''); setAccess(DEFAULT_STAFF_ACCESS); void load();
       return;
     }
     setSaving(true);
-    const { data, error } = await supabase.from('invitations').insert({ organization_id: orgId, email: email.trim().toLowerCase(), role, client_id: role === 'client' ? clientId : null, can_view_finance: finance, invited_by: user?.id }).select('token').single();
+    const { data, error } = await supabase.from('invitations').insert({ organization_id: orgId, email: email.trim().toLowerCase(), role, client_id: role === 'client' ? clientId : null, can_view_finance: role === 'collaborator' && financeFlag(access), access: role === 'collaborator' ? access : {}, invited_by: user?.id }).select('token').single();
     setSaving(false);
     if (error) { notify(friendlyError(error), { error: true }); return; }
     await navigator.clipboard.writeText(inviteLink(data.token)).catch(() => undefined);
     notify('Convite criado e link copiado. Envie para a pessoa.');
-    setEmail(''); setFinance(false); void load();
+    setEmail(''); setAccess(DEFAULT_STAFF_ACCESS); void load();
   };
   const change = async (member: MemberRow, values: Partial<Membership>) => {
     const { error } = await supabase.from('organization_members').update(values).eq('id', member.id);
@@ -86,7 +95,8 @@ export function MembersSection() {
         {isLocalMode && <TextField label="Senha inicial" type="password" autoComplete="new-password" required value={initialPassword} onChange={event => setInitialPassword(event.target.value)} hint="Pelo menos 8 caracteres. A pessoa troca em Perfil." />}
         <SelectField label="Papel" value={role} options={INVITABLE.map(value => ({ value, label: ROLE[value] }))} hint={ROLE_HINT[role]} onChange={event => setRole(event.target.value as OrgRole)} />
         {role === 'client' && <SelectField label="Cliente" required value={clientId} options={clientOptions} placeholder="Selecione" onChange={event => setClientId(event.target.value)} />}
-        {(role === 'admin' || role === 'manager') && <Checkbox label="Pode ver o financeiro" hint="Caixa, contas, contratos e custos de mídia." checked={finance} onChange={event => setFinance(event.target.checked)} />}
+        {role === 'collaborator' && <div className="md:col-span-2"><AccessEditor name="essa pessoa" value={access} onChange={setAccess} /></div>}
+        {role === 'owner' && <p className="md:col-span-2 text-[13px] text-[var(--muted)]">Sócios veem e editam todas as áreas, inclusive o financeiro, e gerenciam os acessos da equipe.</p>}
         <div className="md:col-span-2"><Button variant="primary" type="submit" icon={<UserPlus size={16} />} loading={saving} disabled={!email}>{isLocalMode ? 'Criar acesso' : 'Criar convite'}</Button></div>
       </form>
       {invites.length > 0 && (
@@ -107,11 +117,11 @@ export function MembersSection() {
           return (
             <div key={member.id} className="flex flex-wrap items-center gap-3 border-t border-[var(--line)] py-2">
               <span className="min-w-40 flex-1"><strong>{member.profile?.full_name || 'Sem nome'}{self && ' (você)'}</strong><small className="block text-[var(--muted)]">{member.status === 'active' ? 'Ativo' : 'Desativado'}</small></span>
-              {member.role === 'owner' || self ? <Badge tone="purple">{ROLE[member.role]}</Badge> : <>
-                <select className="control !w-auto" aria-label={`Papel de ${member.profile?.full_name}`} value={member.role} onChange={event => void change(member, { role: event.target.value as OrgRole })}>
-                  {INVITABLE.filter(value => value !== 'client' || member.client_id).map(value => <option key={value} value={value}>{ROLE[value]}</option>)}
+              {self ? <Badge tone="purple">{ROLE[member.role]}</Badge> : <>
+                <select className="control !w-auto" aria-label={`Papel de ${member.profile?.full_name}`} value={member.role} onChange={event => { const next = event.target.value as OrgRole; void change(member, STAFF_ROLES.includes(next) && !Object.keys(member.access || {}).length ? { role: next, access: DEFAULT_STAFF_ACCESS } : { role: next }); }}>
+                  {[...new Set([...INVITABLE, member.role])].filter(value => value !== 'client' || member.client_id).map(value => <option key={value} value={value}>{ROLE[value]}</option>)}
                 </select>
-                {(member.role === 'admin' || member.role === 'manager') && <Checkbox label="Financeiro" checked={member.can_view_finance} onChange={event => void change(member, { can_view_finance: event.target.checked })} />}
+                {STAFF_ROLES.includes(member.role) && <Button icon={<ShieldCheck size={15} />} onClick={() => setEditingAccess({ member, access: fullAccess(member) })}>Acessos</Button>}
                 {isLocalMode && <Button variant="ghost" icon={<KeyRound size={15} />} onClick={() => { setNewPassword(''); setResetting(member); }}>Redefinir senha</Button>}
                 <Button variant="ghost" onClick={() => void change(member, { status: member.status === 'active' ? 'disabled' : 'active' })}>{member.status === 'active' ? 'Desativar' : 'Reativar'}</Button>
                 <Button variant="ghost" iconOnly label={`Remover ${member.profile?.full_name}`} icon={<Trash2 size={15} />} onClick={async () => { if (await confirm({ title: 'Remover acesso?', message: 'A pessoa perde o acesso a esta organização. A conta dela continua existindo.', confirm: 'Remover' })) { const { error } = await supabase.from('organization_members').delete().eq('id', member.id); if (error) notify(friendlyError(error), { error: true }); else void load(); } }} />
@@ -120,6 +130,14 @@ export function MembersSection() {
           );
         })}
       </div>
+      <Dialog open={Boolean(editingAccess)} wide title={`Acessos de ${editingAccess?.member.profile?.full_name || 'pessoa'}`} description="Vale assim que salvar. O banco aplica a mesma regra, mesmo fora desta tela." onClose={() => setEditingAccess(null)}
+        footer={<><Button onClick={() => setEditingAccess(null)}>Cancelar</Button><Button variant="primary" onClick={async () => {
+          if (!editingAccess) return;
+          await change(editingAccess.member, { access: editingAccess.access, can_view_finance: financeFlag(editingAccess.access) });
+          setEditingAccess(null);
+        }}>Salvar acessos</Button></>}>
+        {editingAccess && <AccessEditor name={editingAccess.member.profile?.full_name || 'essa pessoa'} value={editingAccess.access} onChange={value => setEditingAccess({ ...editingAccess, access: value })} />}
+      </Dialog>
       <Dialog open={Boolean(resetting)} title={`Nova senha para ${resetting?.profile?.full_name || ''}`} onClose={() => setResetting(null)}
         footer={<><Button onClick={() => setResetting(null)}>Cancelar</Button><Button variant="primary" disabled={newPassword.length < 8} onClick={async () => {
           const { error } = await supabase.rpc('local_reset_password', { organization_id: orgId, user_id: resetting?.user_id, password: newPassword });

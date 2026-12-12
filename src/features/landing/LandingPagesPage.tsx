@@ -13,7 +13,7 @@ export default function LandingPagesPage() {
   return (
     <ResourcePage<LandingPage> config={{
       table: 'landing_pages', title: 'Landing Pages', entity: 'landing page', description: 'Páginas em produção e publicadas, com o link e o cliente.',
-      canCreate: can.manage, canEdit: can.manage, canDelete: can.manage,
+      canCreate: can.edit('landing'), canEdit: can.edit('landing'), canDelete: can.edit('landing'),
       fields: [
         { name: 'name', label: 'Nome', required: true, full: true },
         { name: 'client_id', label: 'Cliente', type: 'select', options: lookups.clientOptions },

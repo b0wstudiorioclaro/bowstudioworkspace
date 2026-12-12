@@ -16,8 +16,8 @@ export function Dialog({ open, title, description, onClose, children, footer, dr
   }, [open]);
   return (
     <dialog ref={ref} onClose={onClose} aria-labelledby="dialog-title"
-      className={cn('animate-pop m-auto max-h-[90dvh] overflow-hidden border border-[var(--line)] bg-[var(--surface-3)] p-0 text-[var(--ink)] shadow-[var(--shadow-3)] backdrop:bg-[var(--scrim)]',
-        drawer ? 'mr-0 h-dvh max-h-dvh w-full max-w-xl rounded-none sm:rounded-l-3xl' : cn('w-[calc(100%-2rem)] rounded-3xl', wide ? 'max-w-4xl' : 'max-w-xl'))}>
+      className={cn('animate-pop m-auto max-h-[90dvh] overflow-hidden border border-[var(--outline)] bg-[var(--surface-3)] p-0 text-[var(--ink)] shadow-[var(--shadow-3)] backdrop:bg-[var(--scrim)]',
+        drawer ? 'mr-0 h-dvh max-h-dvh w-full max-w-xl rounded-none sm:rounded-l-3xl' : cn('w-[calc(100%-2rem)] rounded-[28px]', wide ? 'max-w-4xl' : 'max-w-xl'))}>
       {open && (
         <div className="flex max-h-[inherit] flex-col">
           <header className="flex items-start justify-between gap-3 border-b border-[var(--line)] px-5 py-4">

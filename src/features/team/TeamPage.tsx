@@ -14,7 +14,7 @@ export default function TeamPage() {
     <ResourcePage<TeamMember> config={{
       table: 'team_members', title: 'Equipe', entity: 'integrante', description: `Responsáveis pelas demandas. Para dar acesso ao sistema, use ${isLocalMode ? 'Criar acesso' : 'Convidar pessoa'}.`,
       toolbar: can.manageMembers && <Link to="/configuracoes?secao=acessos" className="btn"><UserPlus size={17} aria-hidden />{isLocalMode ? 'Criar acesso' : 'Convidar pessoa'}</Link>,
-      order: { column: 'name', ascending: true }, canCreate: can.manage, canEdit: can.manage, canDelete: can.manage,
+      order: { column: 'name', ascending: true }, canCreate: can.edit('equipe'), canEdit: can.edit('equipe'), canDelete: can.edit('equipe'),
       deleteImpact: 'As demandas atribuídas ficam sem responsável.',
       fields: [
         { name: 'name', label: 'Nome', required: true, full: true },

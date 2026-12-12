@@ -41,7 +41,7 @@ export default function TrafficPage() {
     { name: 'start_date', label: 'Início', type: 'date' }, { name: 'end_date', label: 'Fim', type: 'date' },
     { name: 'impressions', label: 'Impressões', type: 'number' }, { name: 'clicks', label: 'Cliques', type: 'number' },
     { name: 'leads', label: 'Leads', type: 'number' }, { name: 'conversions', label: 'Conversões', type: 'number' },
-    ...(can.finance ? [{ name: 'budget', label: 'Verba de mídia (R$)', type: 'money' as const }, { name: 'investment', label: 'Investido (R$)', type: 'money' as const }] : [])
+    ...(can.editFinance ? [{ name: 'budget', label: 'Verba de mídia (R$)', type: 'money' as const }, { name: 'investment', label: 'Investido (R$)', type: 'money' as const }] : [])
   ];
 
   const columns: Array<Column<Campaign>> = [
@@ -55,7 +55,7 @@ export default function TrafficPage() {
       { key: 'cpc', label: 'CPC', render: (row: Campaign) => { const value = trafficMetrics({ ...row, investment: costOf(row.id)?.investment }).cpc; return value == null ? '—' : money(value); } }
     ] : []),
     { key: 'gaps', label: 'Dados', render: row => !row.impressions || !row.clicks || (can.finance && !costOf(row.id)?.investment) ? <span className="badge tone-amber"><CircleAlert size={13} aria-hidden />Incompletos</span> : <span className="badge tone-green">Completos</span> },
-    ...(can.manage ? [{ key: 'actions', label: 'Ações', className: 'w-px', render: (row: Campaign) => (
+    ...(can.edit('trafego') ? [{ key: 'actions', label: 'Ações', className: 'w-px', render: (row: Campaign) => (
       <div className="flex gap-1">
         <Button variant="ghost" iconOnly label={`Editar ${row.name}`} icon={<Pencil size={16} />} onClick={() => setEditing(row)} />
         <Button variant="ghost" iconOnly label={`Excluir ${row.name}`} icon={<Trash2 size={16} />} onClick={async () => { if (await confirm({ title: 'Excluir campanha?', message: `“${row.name}” e os custos dela serão excluídos.` })) await campaigns.remove(row.id).then(() => notify('Campanha excluída'), error => notify(error.message, { error: true })); }} />
@@ -66,7 +66,7 @@ export default function TrafficPage() {
   return (
     <>
       <PageHeader title="Tráfego Pago" description="CPL = investimento ÷ leads · CPC = investimento ÷ cliques · CTR = cliques ÷ impressões. Honorários ficam no Financeiro."
-        actions={can.manage && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Nova campanha</Button>} />
+        actions={can.edit('trafego') && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Nova campanha</Button>} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi label="Leads" value={number(totals.leads)} detail="Todas as campanhas" />
         <Kpi label="CTR médio" value={percent(overall.ctr)} detail={`${number(totals.clicks)} cliques`} />
@@ -81,7 +81,7 @@ export default function TrafficPage() {
           onSubmit={async values => {
             const { budget, investment, ...campaign } = values;
             const saved = editing ? (await campaigns.update(editing.id, campaign as Partial<Campaign>), editing) : await campaigns.insert(campaign as Partial<Campaign>);
-            if (can.finance) {
+            if (can.editFinance) {
               const { error } = await supabase.from('campaign_costs').upsert({ campaign_id: saved.id, organization_id: orgId, budget, investment });
               if (error) throw new Error(friendlyError(error));
               void costs.reload();

@@ -28,7 +28,7 @@ export function OrgProvider({ children }: { children: ReactNode }) {
     if (!user) { setMemberships([]); setLoading(false); return; }
     setLoading(true);
     const { data, error: failure } = await supabase.from('organization_members')
-      .select('id, organization_id, user_id, role, status, can_view_finance, client_id, organization:organizations(id, name, slug, logo_url, settings, created_at)')
+      .select('id, organization_id, user_id, role, status, can_view_finance, client_id, access, organization:organizations(id, name, slug, logo_url, settings, created_at)')
       .eq('user_id', user.id).eq('status', 'active');
     setError(failure ? failure.message : '');
     setMemberships((data as unknown as Membership[]) || []);

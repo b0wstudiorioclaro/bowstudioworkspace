@@ -65,13 +65,13 @@ export default function FinancePage() {
     { key: 'paid', label: 'Pago em', render: row => date(row.payment_date) },
     { key: 'status', label: 'Status', render: row => <Badge tone={TX_STATUS[row.status].tone}>{TX_STATUS[row.status].label}</Badge> },
     { key: 'amount', label: 'Valor', className: 'text-right', render: row => <strong className={signed(row) >= 0 ? 'text-[var(--green)]' : ''}>{money(signed(row))}</strong> },
-    { key: 'actions', label: 'Ações', className: 'w-px', render: row => (
+    ...(can.editFinance ? [{ key: 'actions', label: 'Ações', className: 'w-px', render: (row: Transaction) => (
       <div className="flex gap-1">
         {row.status === 'pending' && <Button variant="ghost" iconOnly label={`Marcar ${row.description} como pago`} icon={<CheckCircle2 size={16} />} onClick={() => { setPaidOn(today()); setPaying(row); }} />}
         <Button variant="ghost" iconOnly label={`Editar ${row.description}`} icon={<Pencil size={16} />} onClick={() => setEditing(row)} />
         <Button variant="ghost" iconOnly label={`Excluir ${row.description}`} icon={<Trash2 size={16} />} onClick={async () => { if (await confirm({ title: 'Excluir lançamento?', message: `“${row.description}” será excluído e os totais recalculados.` })) await transactions.remove(row.id).then(() => notify('Lançamento excluído'), error => notify(error.message, { error: true })); }} />
       </div>
-    ) }
+    ) }] : [])
   ];
 
   const exportCsv = () => downloadCsv(`financeiro-${month}.csv`, [['Descrição', 'Tipo', 'Categoria', 'Cliente', 'Vencimento', 'Pago em', 'Status', 'Valor'],
@@ -83,7 +83,7 @@ export default function FinancePage() {
         actions={<>
           <label className="field !flex !items-center !gap-2"><span className="sr-only">Mês</span><input type="month" className="control !w-auto" value={month} onChange={event => event.target.value && setMonth(event.target.value)} /></label>
           <Button icon={<Download size={16} />} onClick={exportCsv} disabled={!rows.length}>CSV</Button>
-          {can.finance && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Novo lançamento</Button>}
+          {can.editFinance && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Novo lançamento</Button>}
         </>} />
       {transactions.error && <div className="mb-4"><ErrorBanner message={transactions.error} onRetry={transactions.reload} /></div>}
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">

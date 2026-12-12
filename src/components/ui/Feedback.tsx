@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/Button';
 export function EmptyState({ title, text, icon: Icon = Inbox, action }: { title: string; text?: string; icon?: LucideIcon; action?: ReactNode }) {
   return (
     <div className="grid min-h-40 place-items-center content-center gap-2 px-4 py-8 text-center">
-      <span className="grid size-10 place-items-center rounded-xl bg-[var(--surface-2)] text-[var(--accent)]"><Icon size={20} aria-hidden /></span>
+      <span className="grid size-12 place-items-center rounded-full border border-[var(--outline)] bg-[var(--surface-2)] text-[var(--accent)]"><Icon size={20} aria-hidden /></span>
       <strong>{title}</strong>
       {text && <p className="max-w-sm text-[var(--muted)]">{text}</p>}
       {action && <div className="mt-1 flex flex-wrap justify-center gap-2">{action}</div>}

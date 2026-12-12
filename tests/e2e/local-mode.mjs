@@ -31,7 +31,7 @@ await step('criar conta: validação e volta ao login', async () => {
   await page.getByText('As senhas precisam ser iguais.').waitFor();
   await shot('01b-criar-conta');
   await page.getByRole('link', { name: 'Entrar' }).click();
-  await page.getByRole('heading', { name: 'Entrar' }).waitFor();
+  await page.getByRole('heading', { name: 'Acesse o workspace' }).waitFor();
 });
 
 await step('senha errada mostra erro claro', async () => {

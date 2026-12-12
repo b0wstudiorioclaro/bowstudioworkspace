@@ -47,26 +47,26 @@ export default function DashboardPage() {
 
   return (
     <>
-      <PageHeader title={`${hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'}${first ? `, ${first}` : ''}`}
+      <PageHeader title={hour < 12 ? 'Bom dia' : hour < 18 ? 'Boa tarde' : 'Boa noite'} highlight={first || undefined}
         description={new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })} />
       <section aria-label="Hoje" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {strip.map(item => (
-          <Link key={item.label} to={item.to} className="panel animate-rise flex items-center gap-3 !p-4 text-[var(--ink)] no-underline transition-colors hover:border-[var(--line-strong)]">
-            <item.icon size={20} className={item.tone || 'text-[var(--muted)]'} aria-hidden />
-            <span className="grid"><strong className={`font-display text-[28px] leading-none tabular-nums ${item.tone}`}>{tasks.loading ? '–' : item.value}</strong><small className="text-[var(--muted)]">{item.label}</small></span>
+          <Link key={item.label} to={item.to} className="panel animate-rise flex items-center gap-4 !p-5 text-[var(--ink)] no-underline transition-colors hover:border-[var(--line-strong)]">
+            <span className="grid size-11 shrink-0 place-items-center rounded-full border border-[var(--outline)] bg-[var(--surface-2)]"><item.icon size={19} strokeWidth={1.75} className={item.tone || 'text-[var(--muted)]'} aria-hidden /></span>
+            <span className="grid"><strong className={`font-display text-[30px] leading-none font-semibold tabular-nums ${item.tone}`}>{tasks.loading ? '–' : item.value}</strong><small className="text-[var(--muted)]">{item.label}</small></span>
           </Link>
         ))}
       </section>
       {finance && (
         <section aria-label="Financeiro" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Saldo em caixa" value={money(finance.balance)} detail="Só o que foi pago" />
+          <Kpi label="Saldo em caixa" value={money(finance.balance)} detail="Só o que foi pago" glow />
           <Kpi label="A receber" value={money(finance.receivable)} detail={`${finance.overdueReceivables.length} vencidas`} tone={finance.overdueReceivables.length ? 'red' : undefined} />
           <Kpi label="Recebido no mês" value={money(finance.periodIncome)} tone="green" />
           <Kpi label="Saldo projetado" value={money(finance.projected)} />
         </section>
       )}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">
-        <Panel title="Demandas por status" actions={<Link to="/quadro" className="text-[13px] font-bold">Abrir quadro</Link>}>
+        <Panel title="Demandas por status" actions={<Link to="/quadro" className="pill no-underline">Abrir quadro</Link>}>
           {tasks.loading ? <Skeleton rows={2} /> : !total ? <EmptyState title="Nenhuma demanda ainda" text="As demandas criadas aparecem aqui por status." /> : (
             <div className="grid gap-4">
               <div className="flex h-3 overflow-hidden rounded-full bg-[var(--surface-2)]" role="img" aria-label={counts.map(item => `${STATUS[item.status].label}: ${item.count}`).join(', ')}>
@@ -76,11 +76,11 @@ export default function DashboardPage() {
             </div>
           )}
         </Panel>
-        <Panel title="Projetos em andamento" actions={<Link to="/projetos" className="text-[13px] font-bold">Ver projetos</Link>}>
+        <Panel title="Projetos em andamento" actions={<Link to="/projetos" className="pill no-underline">Ver projetos</Link>}>
           {!activeProjects.length ? <EmptyState title="Nenhum projeto ativo" /> : (
             <ul className="grid gap-3">{activeProjects.map(project => { const progress = projectProgress(project, tasks.rows); return (
-              <li key={project.id} className="grid gap-1"><span className="flex justify-between gap-2"><strong className="truncate">{project.name}</strong><b className="tabular-nums">{progress.percent}%</b></span>
-                <small className="text-[var(--muted)]">{lookups.clientName(project.client_id)}</small><progress className="h-1.5 w-full accent-[var(--brand)]" max={100} value={progress.percent} aria-label={`Progresso de ${project.name}`} /></li>
+              <li key={project.id} className="grid gap-1 border-t border-[var(--line)] pt-3 first:border-0 first:pt-0"><span className="flex justify-between gap-2"><strong className="truncate">{project.name}</strong><b className="tabular-nums">{progress.percent}%</b></span>
+                <small className="text-[var(--muted)]">{lookups.clientName(project.client_id)}</small><progress className="h-1.5 w-full overflow-hidden rounded-full accent-[var(--brand)]" max={100} value={progress.percent} aria-label={`Progresso de ${project.name}`} /></li>
             ); })}</ul>
           )}
         </Panel>

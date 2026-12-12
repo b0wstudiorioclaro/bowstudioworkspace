@@ -20,7 +20,7 @@ export default function ProjectsPage() {
   return (
     <ResourcePage<Project> config={{
       table: 'projects', title: 'Projetos', entity: 'projeto', description: 'Progresso calculado pelas demandas concluídas e saúde de cada projeto pelo prazo.',
-      order: { column: 'deadline', ascending: true }, canCreate: can.manage, canEdit: can.manage, canDelete: can.admin,
+      order: { column: 'deadline', ascending: true }, canCreate: can.manage, canEdit: can.manage, canDelete: can.manage,
       deleteImpact: 'As demandas e os lançamentos continuam no sistema, sem o vínculo com o projeto.',
       fields: [
         { name: 'name', label: 'Nome do projeto', required: true, full: true },
