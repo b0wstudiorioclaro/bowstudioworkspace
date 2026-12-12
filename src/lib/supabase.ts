@@ -29,6 +29,11 @@ const messages: Record<string, string> = {
   'New password should be different from the old password.': 'A nova senha precisa ser diferente da anterior.',
   'email rate limit exceeded': 'O limite de envio de e-mails de confirmação foi atingido. Tente de novo em cerca de 1 hora ou avise o administrador.',
   'For security purposes, you can only request this after': 'Por segurança, aguarde alguns segundos antes de pedir de novo.',
+  // O gatilho do banco recusa contas sem convite; pelo Google o Supabase devolve esta mensagem genérica.
+  'Database error saving new user': 'Este e-mail não tem convite. Peça ao responsável pela organização um convite para o mesmo e-mail (com Google, o e-mail da conta escolhida).',
+  'Cadastro disponível apenas por convite': 'Este e-mail não tem convite. Peça um convite ao responsável pela organização.',
+  'provider is not enabled': 'O login com Google ainda não foi ativado no servidor. Use e-mail e senha por enquanto.',
+  'access_denied': 'O login com Google foi cancelado.',
   'Failed to fetch': 'Sem conexão com o servidor. Confira sua internet.',
   'JWT expired': 'Sua sessão expirou. Entre novamente.'
 };

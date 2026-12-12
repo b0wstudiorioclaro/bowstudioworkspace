@@ -7,6 +7,7 @@ import { AuthLayout } from '@/layouts/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import { ErrorBanner } from '@/components/ui/Feedback';
+import { AuthDivider, GoogleButton } from '@/components/ui/GoogleButton';
 
 const LAST_EMAIL = 'bow-last-email';
 
@@ -18,7 +19,8 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [caps, setCaps] = useState(false);
-  const [error, setError] = useState('');
+  // Erro devolvido pelo Google (guardado em index.html antes do roteador limpar a URL).
+  const [error, setError] = useState(() => { const saved = sessionStorage.getItem('bow-auth-error'); sessionStorage.removeItem('bow-auth-error'); return saved ? friendlyError(saved) : ''; });
   const [loading, setLoading] = useState(false);
   const from = (location.state as { from?: string } | null)?.from || '/';
 
@@ -39,6 +41,8 @@ export default function LoginPage() {
       footer={<>Ainda não tem conta? <Link to="/criar-conta">Criar conta</Link></>}
       note={isLocalMode ? 'Modo local: os dados ficam salvos neste navegador.' : 'O acesso à organização é liberado por convite.'}>
       {expired && <ErrorBanner message="Sua sessão expirou. Entre novamente para continuar." />}
+      <GoogleButton onError={setError} />
+      <AuthDivider />
       <form onSubmit={submit} className="grid gap-5" noValidate>
         <TextField label={isLocalMode ? 'Usuário ou e-mail' : 'E-mail'} type={isLocalMode ? 'text' : 'email'} autoCapitalize="none" spellCheck={false} autoComplete="username" placeholder={isLocalMode ? "Seu usuário ou e-mail" : "Seu e-mail"} autoFocus={!email} required value={email} onChange={event => setEmail(event.target.value)} disabled={loading} />
         <div className="relative">

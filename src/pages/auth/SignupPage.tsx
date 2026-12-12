@@ -5,6 +5,7 @@ import { useOrg } from '@/contexts/OrgContext';
 import { AuthLayout } from '@/layouts/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
+import { AuthDivider, GoogleButton } from '@/components/ui/GoogleButton';
 
 /**
  * Cadastro pela tela de login.
@@ -47,6 +48,8 @@ export default function SignupPage() {
     <AuthLayout title="Criar conta"
       description={isLocalMode ? 'A conta fica salva neste navegador. Se você não tiver convite, cria sua organização no próximo passo.' : 'Use o e-mail em que você recebeu o convite da sua organização.'}
       footer={<>Já tem conta? <Link to="/login" className="font-bold">Entrar</Link></>}>
+      <GoogleButton label="Criar conta com Google" onError={setError} />
+      <AuthDivider />
       <form onSubmit={submit} className="grid gap-5" noValidate>
         <TextField label="Nome" autoComplete="name" required autoFocus value={name} onChange={event => setName(event.target.value)} disabled={loading} />
         <TextField label="E-mail" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required value={email} onChange={event => setEmail(event.target.value)} disabled={loading} />

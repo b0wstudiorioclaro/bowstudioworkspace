@@ -11,6 +11,8 @@
     <link rel="apple-touch-icon" href="./icon-192.png" />
     <script>
       // Aplica o tema salvo antes da pintura, sem piscar.
+      // Volta do Google com erro (ex.: conta sem convite): guarda a mensagem e limpa a URL antes do roteador.
+      try { var q = new URLSearchParams(location.search + '&' + location.hash.replace(/^#\/?/, '')); var d = q.get('error_description') || q.get('error'); if (d) { sessionStorage.setItem('bow-auth-error', d); history.replaceState(null, '', location.pathname + '#/login'); } } catch (e) {}
       try { var t = localStorage.getItem('bow-theme'); var l = t === 'light' || (t === 'system' && matchMedia('(prefers-color-scheme: light)').matches); document.documentElement.dataset.theme = l ? 'light' : 'dark'; } catch (e) {}
     </script>
   </head>

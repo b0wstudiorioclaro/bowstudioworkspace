@@ -7,6 +7,7 @@ import { AuthLayout } from '@/layouts/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { TextField } from '@/components/ui/Field';
 import { Skeleton } from '@/components/ui/Feedback';
+import { AuthDivider, GoogleButton } from '@/components/ui/GoogleButton';
 import { ROLE } from '@/utils/labels';
 import type { OrgRole } from '@/types';
 
@@ -71,6 +72,9 @@ export default function InvitePage() {
   }
   return (
     <AuthLayout title="Criar sua conta" description={`Você foi convidado para ${invite.organization} como ${ROLE[invite.role]}.`} footer={<Link to="/login">Já tenho conta</Link>}>
+      <GoogleButton email={invite.email} label="Continuar com Google" onError={setError} />
+      <p className="text-[13px] text-[var(--muted)]">Use a conta Google de {invite.email}. Outro e-mail não é aceito pelo convite.</p>
+      <AuthDivider />
       <form onSubmit={signup} className="grid gap-4" noValidate>
         <TextField label="E-mail" value={invite.email} readOnly />
         <TextField label="Nome" autoComplete="name" required autoFocus value={name} onChange={event => setName(event.target.value)} />
