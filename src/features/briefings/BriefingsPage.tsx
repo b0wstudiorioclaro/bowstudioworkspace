@@ -20,6 +20,9 @@ import type { Briefing, BriefingType } from '@/types';
 import { ALL_TYPES, BRIEFING_TYPES, typesLabel } from '@/features/briefings/forms';
 import { ShareBriefing } from '@/features/briefings/ShareBriefing';
 
+/** Mesmas cores das categorias de serviço dos clientes. */
+const TYPE_TONE: Record<string, string> = { landing: 'cyan', social: 'pink', traffic: 'blue', identity: 'purple', all: 'orange' };
+
 export const briefingStatus = (row: Briefing): { label: string; tone: string } =>
   row.reviewed_at ? { label: 'Analisado', tone: 'green' } : row.responded_at ? { label: 'Respondido', tone: 'blue' } : row.closed_at ? { label: 'Encerrado', tone: 'neutral' }
     : row.expires_at && row.expires_at < today() ? { label: 'Expirado', tone: 'red' } : { label: 'Aguardando resposta', tone: 'amber' };
@@ -44,7 +47,7 @@ export default function BriefingsPage() {
 
   const columns: Array<Column<Briefing>> = [
     { key: 'title', label: 'Briefing', render: row => <Link to={`/briefings/${row.id}`} className="font-bold text-[var(--ink)]">{row.title}<small className="block font-normal text-[var(--muted)]">{row.client_name}</small></Link> },
-    { key: 'types', label: 'Serviços', render: row => <span className="flex flex-wrap gap-1">{row.types.map(type => <Badge key={type}>{BRIEFING_TYPES.find(item => item.id === type)?.label}</Badge>)}</span> },
+    { key: 'types', label: 'Serviços', render: row => <span className="flex flex-wrap gap-1">{row.types.map(type => <Badge key={type} tone={TYPE_TONE[type]}>{BRIEFING_TYPES.find(item => item.id === type)?.label}</Badge>)}</span> },
     { key: 'status', label: 'Status', render: row => { const status = briefingStatus(row); return <Badge tone={status.tone}>{status.label}</Badge>; } },
     { key: 'sent', label: 'Enviado', render: row => date(row.sent_at) },
     { key: 'answer', label: 'Resposta', render: row => row.responded_at ? date(row.responded_at) : row.expires_at ? `Até ${date(row.expires_at)}` : '—' },
@@ -66,8 +69,8 @@ export default function BriefingsPage() {
             const Icon = item.id === 'all' ? ClipboardList : ICONS[item.id as BriefingType];
             return (
               <button key={item.id} type="button" onClick={() => setCreating(item.types)} className={`panel grid content-start gap-2 !p-4 text-left transition-colors hover:border-[var(--line-strong)] ${item.id === 'all' ? 'col-span-2 border-[var(--accent-border)] md:col-span-1' : ''}`}>
-                <span className="grid size-9 place-items-center rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]"><Icon size={18} aria-hidden /></span>
-                <strong className="font-display">{item.label}</strong><small className="text-[var(--muted)]">{item.summary}</small>
+                <span className={`badge tone-${TYPE_TONE[item.id] || 'orange'} !grid size-10 place-items-center !rounded-xl !p-0`}><Icon size={19} aria-hidden /></span>
+                <strong className="font-display text-[18px] leading-tight font-medium tracking-[.01em]">{item.label}</strong><small className="text-[13px] leading-snug text-[var(--muted)]">{item.summary}</small>
               </button>
             );
           })}

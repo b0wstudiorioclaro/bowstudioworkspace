@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CircleSlash, FileText, FolderKanban, ListTodo, Mail, MessageCircle, Plus, Repeat, Search, Target } from 'lucide-react';
+import { CircleSlash, FileText, FolderKanban, ListTodo, Mail, MessageCircle, Plus, Repeat, Search, Target, Users } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useRecords } from '@/hooks/useRecords';
 import { Button } from '@/components/ui/Button';
@@ -12,10 +12,11 @@ import { cn, money } from '@/utils/format';
 import { CONTRACT } from '@/utils/labels';
 import type { Client, Project, Task } from '@/types';
 import { ClientForm } from '@/features/clients/ClientForm';
-import { CLIENT_STATUS, whatsapp } from '@/features/clients/meta';
+import { CLIENT_STATUS, CLIENT_TYPE, SERVICES, serviceMeta, whatsapp } from '@/features/clients/meta';
+import { ServiceTags } from '@/features/clients/ServiceTags';
 import { useContracts } from '@/features/clients/useContracts';
 
-type Tab = 'servico' | 'projeto' | 'encerrados';
+type Tab = 'todos' | 'servico' | 'projeto' | 'encerrados';
 
 /** Clientes separados em recorrentes, de projeto pontual e encerrados. Cada cartão abre a página do cliente. */
 export default function ClientsPage() {
@@ -24,7 +25,8 @@ export default function ClientsPage() {
   const projects = useRecords<Project>('projects', { select: 'id, client_id, status, organization_id, created_at, archived_at' });
   const tasks = useRecords<Task>('tasks', { select: 'id, client_id, status, archived_at, organization_id, created_at' });
   const contracts = useContracts();
-  const [tab, setTab] = useState<Tab>('servico');
+  const [tab, setTab] = useState<Tab>('todos');
+  const [service, setService] = useState('');
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -38,19 +40,22 @@ export default function ClientsPage() {
 
   const groups = useMemo(() => {
     const text = query.trim().toLowerCase();
-    const found = clients.rows.filter(row => !text || `${row.name} ${row.company || ''} ${row.services.join(' ')}`.toLowerCase().includes(text));
+    const found = clients.rows.filter(row => (!text || `${row.name} ${row.company || ''} ${row.services.join(' ')}`.toLowerCase().includes(text))
+      && (!service || row.services.some(item => serviceMeta(item).label === service)));
     return {
+      todos: found,
       servico: found.filter(row => row.status !== 'encerrado' && row.category !== 'projeto'),
       projeto: found.filter(row => row.status !== 'encerrado' && row.category === 'projeto'),
       encerrados: found.filter(row => row.status === 'encerrado')
     };
-  }, [clients.rows, query]);
+  }, [clients.rows, query, service]);
   const list = groups[tab];
   const monthly = groups.servico.filter(row => row.status === 'ativo').reduce((sum, row) => sum + (Number(contracts[row.id]?.contract_value) || 0), 0);
 
   const TABS: Array<{ value: Tab; label: string; icon: typeof Repeat }> = [
-    { value: 'servico', label: 'Recorrentes', icon: Repeat },
-    { value: 'projeto', label: 'Projetos pontuais', icon: Target },
+    { value: 'todos', label: 'Todos', icon: Users },
+    { value: 'servico', label: 'Recorrentes (mensais)', icon: Repeat },
+    { value: 'projeto', label: 'Projetos', icon: Target },
     { value: 'encerrados', label: 'Encerrados', icon: CircleSlash }
   ];
 
@@ -74,11 +79,15 @@ export default function ClientsPage() {
           <input className="control pl-9" placeholder="Buscar cliente ou serviço" value={query} onChange={event => setQuery(event.target.value)} />
         </label>
       </div>
-      {tab === 'servico' && can.finance && monthly > 0 && <p className="mb-3 text-[13px] text-[var(--muted)]">Mensalidades dos recorrentes ativos: <strong className="text-[var(--income)]">{money(monthly)}</strong></p>}
+      <div role="group" aria-label="Filtrar por serviço" className="mb-4 flex flex-wrap gap-1.5">
+        <button type="button" aria-pressed={!service} onClick={() => setService('')} className="pill !min-h-8 !px-3 text-[12.5px]">Todos os serviços</button>
+        {SERVICES.map(item => <button key={item.label} type="button" aria-pressed={service === item.label} onClick={() => setService(service === item.label ? '' : item.label)} className={`badge tone-${item.tone} !min-h-8 !px-3 !text-[12.5px] ${service === item.label ? 'shadow-[inset_0_0_0_1.5px_var(--tone-fg)]' : 'opacity-75 hover:opacity-100'}`}><item.icon size={13} aria-hidden />{item.label}</button>)}
+      </div>
+      {(tab === 'servico' || tab === 'todos') && can.finance && monthly > 0 && <p className="mb-3 text-[13px] text-[var(--muted)]">Mensalidades dos recorrentes ativos: <strong className="text-[var(--income)]">{money(monthly)}</strong></p>}
 
       {clients.loading ? <Skeleton rows={4} /> : !list.length ? (
-        <div className="panel"><EmptyState title={query ? 'Nada encontrado' : tab === 'encerrados' ? 'Nenhum cliente encerrado' : `Nenhum cliente ${tab === 'servico' ? 'recorrente' : 'de projeto'}`}
-          text={query ? 'Ajuste a busca.' : undefined}
+        <div className="panel"><EmptyState title={query ? 'Nada encontrado' : tab === 'encerrados' ? 'Nenhum cliente encerrado' : tab === 'todos' ? 'Nenhum cliente cadastrado' : `Nenhum cliente ${tab === 'servico' ? 'recorrente' : 'de projeto'}`}
+          text={query || service ? 'Ajuste a busca ou o filtro de serviço.' : undefined}
           action={!query && tab !== 'encerrados' && can.editClients ? <Button variant="primary" icon={<Plus size={17} />} onClick={() => setCreating(true)}>Cadastrar cliente</Button> : undefined} /></div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -87,6 +96,7 @@ export default function ClientsPage() {
             const contract = contracts[client.id];
             const state = CONTRACT[contractState(contract)];
             const count = counts.get(client.id) || { projects: 0, tasks: 0 };
+            const type = CLIENT_TYPE[client.category] || CLIENT_TYPE.servico;
             return (
               <li key={client.id} className="panel animate-rise relative grid content-start gap-4 !p-4 transition-colors hover:border-[var(--line-strong)]">
                 <div className="flex items-start gap-3">
@@ -94,10 +104,11 @@ export default function ClientsPage() {
                   <div className="min-w-0 flex-1">
                     {/* O link cobre o cartão inteiro (::after); as ações ficam acima dele. */}
                     <Link to={`/clientes/${client.id}`} className="block truncate font-display text-[17px] font-medium text-[var(--ink)] no-underline after:absolute after:inset-0 after:rounded-[24px] after:content-['']">{client.name}</Link>
-                    <small className="block truncate text-[var(--muted)]">{client.services.join(', ') || client.company || 'Sem serviços cadastrados'}</small>
+                    <small className="flex min-w-0 items-center gap-1 text-[var(--muted)]"><type.icon size={12} className="shrink-0" aria-hidden /><span className="truncate">{type.label}{client.company ? ` · ${client.company}` : ''}</span></small>
                   </div>
                   <Badge tone={status.tone}><status.icon size={13} aria-hidden />{status.label}</Badge>
                 </div>
+                <ServiceTags services={client.services} />
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5"><FolderKanban size={14} aria-hidden />{count.projects} {count.projects === 1 ? 'projeto' : 'projetos'}</span>
                   <span className="inline-flex items-center gap-1.5"><ListTodo size={14} aria-hidden />{count.tasks} {count.tasks === 1 ? 'demanda aberta' : 'demandas abertas'}</span>

@@ -5,7 +5,7 @@ import { useLookups } from '@/hooks/useLookups';
 import { Button } from '@/components/ui/Button';
 import { ErrorBanner, Skeleton } from '@/components/ui/Feedback';
 import { PageHeader } from '@/components/ui/Layout';
-import { StatusBadge } from '@/components/ui/StatusBadge';
+import { StatusBadge, StatusSelect } from '@/components/ui/StatusBadge';
 import { isOverdue } from '@/utils/domain';
 import { date, cn } from '@/utils/format';
 import { STATUS, WORK_STATUSES } from '@/utils/labels';
@@ -42,7 +42,7 @@ export default function BoardPage() {
             const items = open.filter(task => task.status === status);
             return (
               <section key={status} aria-label={STATUS[status].label} onDragOver={event => { event.preventDefault(); setOver(status); }} onDragLeave={() => setOver(null)} onDrop={event => drop(event, status)}
-                className={cn('panel !p-3 transition-colors', over === status && '!border-[var(--brand)]')}>
+                className={cn(`panel tone-${STATUS[status].tone} !p-3 transition-colors border-t-[3px] !border-t-[var(--tone-fg)]`, over === status && '!bg-[var(--tone-bg)] outline-2 outline-dashed outline-[var(--tone-fg)]')}>
                 <h2 className="mb-2 flex items-center justify-between text-[15px]"><StatusBadge status={status} /><span className="text-[13px] text-[var(--muted)]">{items.length}</span></h2>
                 <div className="grid gap-2">
                   {items.map(task => (
@@ -54,10 +54,7 @@ export default function BoardPage() {
                         <span className="text-[12px] tabular-nums text-[var(--muted)]">{date(task.deadline)}</span>
                         {isOverdue(task) && <StatusBadge status="atrasado" />}
                       </div>
-                      <label className="sr-only" htmlFor={`board-${task.id}`}>Mover {task.title}</label>
-                      <select id={`board-${task.id}`} className="control !min-h-8 !py-1 text-[13px]" value={task.status} onChange={event => void tasks.changeStatus(task, event.target.value as WorkStatus)}>
-                        {WORK_STATUSES.map(value => <option key={value} value={value}>{STATUS[value].label}</option>)}
-                      </select>
+                      <StatusSelect compact className="w-full" label={`Status de ${task.title}`} value={task.status} onChange={status => void tasks.changeStatus(task, status)} />
                     </article>
                   ))}
                 </div>

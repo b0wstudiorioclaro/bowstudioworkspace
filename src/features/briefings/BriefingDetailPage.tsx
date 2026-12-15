@@ -134,8 +134,8 @@ export default function BriefingDetailPage() {
               <Panel key={section.id} title={section.title}>
                 <dl className="grid gap-3">
                   {section.items.map(item => (
-                    <div key={item.label} className="grid gap-1 border-t border-[var(--line)] pt-3 first:border-0 first:pt-0 md:grid-cols-[2fr_3fr]">
-                      <dt className="font-bold text-[var(--muted)]">{item.label}</dt><dd className={`whitespace-pre-wrap ${item.value ? '' : 'text-[var(--muted)]'}`}>{item.value || 'Sem resposta'}</dd>
+                    <div key={item.label} className="grid gap-1.5 border-t border-[var(--line)] pt-3.5 first:border-0 first:pt-0 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:gap-6">
+                      <dt className="text-[13.5px] font-medium leading-snug text-[var(--muted)]">{item.label}</dt><dd className={`m-0 text-[15px] leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere] ${item.value ? 'font-medium text-[var(--ink)]' : 'italic text-[var(--subtle)]'}`}>{item.value || 'Sem resposta'}</dd>
                     </div>
                   ))}
                 </dl>

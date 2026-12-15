@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Download } from 'lucide-react';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
+import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
 import { useRecords } from '@/hooks/useRecords';
 import { useLookups } from '@/hooks/useLookups';
 import { Button } from '@/components/ui/Button';
@@ -9,6 +10,23 @@ import { PageHeader, Panel } from '@/components/ui/Layout';
 import { compactMoney, money } from '@/utils/format';
 import { downloadCsv } from '@/utils/csv';
 import type { Transaction } from '@/types';
+
+interface MonthPoint { mes: string; receitas: number; despesas: number; resultado: number }
+
+/** Tooltip escuro do relatório: receitas em verde, despesas em vermelho e o resultado do mês. */
+function ReportTooltip({ active, payload }: TooltipContentProps<ValueType, NameType>) {
+  if (!active || !payload?.length) return null;
+  const point = payload[0].payload as MonthPoint;
+  const positive = point.resultado >= 0;
+  return (
+    <div className="grid min-w-52 gap-2 rounded-2xl border border-[var(--outline)] bg-[var(--surface-3)] px-3.5 py-3 text-[13px] text-[var(--ink)] shadow-[var(--shadow-3)]">
+      <strong className="font-display text-[15px] font-medium capitalize">{point.mes.replace('.', '')}</strong>
+      <span className="flex justify-between gap-4"><span className="muted">Receitas</span><strong className="tabular-nums" style={{ color: 'var(--chart-in)' }}>{money(point.receitas)}</strong></span>
+      <span className="flex justify-between gap-4"><span className="muted">Despesas</span><strong className="tabular-nums" style={{ color: 'var(--chart-out)' }}>{money(point.despesas)}</strong></span>
+      <span className="flex justify-between gap-4 border-t border-[var(--line)] pt-2"><span className="muted">Resultado</span><strong className="tabular-nums" style={{ color: positive ? 'var(--income)' : 'var(--expense)' }}>{money(point.resultado)}</strong></span>
+    </div>
+  );
+}
 
 /** Resultado do ano: receitas e despesas pagas por mês, por categoria e por cliente. */
 export default function ReportsPage() {
@@ -43,8 +61,8 @@ export default function ReportsPage() {
             <div className="h-72" role="img" aria-label={`Receitas ${money(total.receitas)} e despesas ${money(total.despesas)} em ${year}, por mês`}>
               <ResponsiveContainer><BarChart data={months}><CartesianGrid stroke="var(--line)" vertical={false} /><XAxis dataKey="mes" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} />
                 <YAxis tickFormatter={compactMoney} tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} width={72} />
-                <Tooltip formatter={value => money(Number(value))} contentStyle={{ background: 'var(--surface-3)', border: '1px solid var(--line)', borderRadius: 12, color: 'var(--ink)' }} />
-                <Bar dataKey="receitas" name="Receitas" fill="var(--brand)" radius={[6, 6, 0, 0]} /><Bar dataKey="despesas" name="Despesas" fill="var(--subtle)" radius={[6, 6, 0, 0]} /></BarChart></ResponsiveContainer>
+                <Tooltip content={props => <ReportTooltip {...props} />} cursor={{ fill: 'var(--accent)', fillOpacity: 0.07, radius: 10 }} animationDuration={160} />
+                <Bar dataKey="receitas" name="Receitas" fill="var(--chart-in)" radius={[6, 6, 0, 0]} maxBarSize={28} activeBar={{ fillOpacity: 0.85 }} /><Bar dataKey="despesas" name="Despesas" fill="var(--chart-out)" radius={[6, 6, 0, 0]} maxBarSize={28} activeBar={{ fillOpacity: 0.85 }} /></BarChart></ResponsiveContainer>
             </div>
           </Panel>
           <div className="grid gap-4 lg:grid-cols-2">

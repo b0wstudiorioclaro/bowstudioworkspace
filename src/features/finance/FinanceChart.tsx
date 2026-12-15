@@ -1,6 +1,6 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react';
-import { Area, Bar, CartesianGrid, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
+import { Area, Bar, CartesianGrid, Cell, ComposedChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from 'recharts';
 import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
 import { compactMoney, money } from '@/utils/format';
 import { EmptyState } from '@/components/ui/Feedback';
@@ -24,23 +24,25 @@ function ChartTooltip({ active, payload, label }: TooltipContentProps<ValueType,
   if (!active || !payload?.length) return null;
   const point = payload[0].payload as Point;
   const result = point.entradas - point.saidas;
+  const positive = result >= 0;
   return (
-    <div className="grid min-w-52 gap-2 rounded-2xl border border-[var(--outline)] bg-[var(--surface-2)] p-3 text-[13px] text-[var(--ink)] shadow-[var(--shadow-2)]">
-      <strong className="font-display text-[14px] font-medium">Semana {label}</strong>
-      {SERIES.map(series => (
-        <span key={series.key} className="flex items-center justify-between gap-4">
-          <span className="flex items-center gap-2 text-[var(--muted)]"><Swatch color={series.color} />{series.label}</span>
-          <span className="tabular-nums">{money(point[series.key])}</span>
+    <div className="grid min-w-60 gap-2.5 overflow-hidden rounded-2xl border border-[var(--outline)] bg-[var(--surface-3)] p-0 text-[13px] text-[var(--ink)] shadow-[var(--shadow-3)]">
+      <div className="flex items-center justify-between gap-4 border-b border-[var(--line)] bg-[var(--surface-2)] px-3.5 py-2.5">
+        <strong className="font-display text-[15px] font-medium">Semana {label}</strong>
+        <span className={`badge ${positive ? 'tone-green' : 'tone-red'}`}>{positive ? <ArrowUpRight size={12} aria-hidden /> : <ArrowDownRight size={12} aria-hidden />}{result > 0 ? '+' : ''}{money(result)}</span>
+      </div>
+      <div className="grid gap-2 px-3.5 pb-3">
+        {SERIES.map(series => (
+          <span key={series.key} className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-2 text-[var(--muted)]"><Swatch color={series.color} />{series.label}</span>
+            <strong className="tabular-nums" style={{ color: series.color }}>{money(point[series.key])}</strong>
+          </span>
+        ))}
+        <span className="flex items-center justify-between gap-4 border-t border-[var(--line)] pt-2">
+          <span className="flex items-center gap-2 text-[var(--muted)]"><Swatch color="var(--ink)" line />Saldo acumulado</span>
+          <strong className="tabular-nums">{money(point.saldo)}</strong>
         </span>
-      ))}
-      <span className="flex items-center justify-between gap-4 border-t border-[var(--line)] pt-2">
-        <span className="text-[var(--muted)]">Resultado da semana</span>
-        <span className="font-bold tabular-nums">{result > 0 ? '+' : ''}{money(result)}</span>
-      </span>
-      <span className="flex items-center justify-between gap-4">
-        <span className="flex items-center gap-2 text-[var(--muted)]"><Swatch color="var(--ink)" line />Saldo acumulado</span>
-        <span className="tabular-nums">{money(point.saldo)}</span>
-      </span>
+      </div>
     </div>
   );
 }
@@ -51,6 +53,8 @@ function ChartTooltip({ active, payload, label }: TooltipContentProps<ValueType,
  */
 export function FinanceChart({ data, title }: { data: Point[]; title: string }) {
   const id = `fc${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  // Semana sob o mouse: as outras ficam esmaecidas para destacar a escolhida.
+  const [hover, setHover] = useState<number | null>(null);
   if (!data.some(point => point.entradas || point.saidas)) return <EmptyState title="Sem movimentações no período" text="Os lançamentos pagos aparecem aqui por semana." />;
   const totalIn = data.reduce((sum, point) => sum + point.entradas, 0);
   const totalOut = data.reduce((sum, point) => sum + point.saidas, 0);
@@ -77,7 +81,8 @@ export function FinanceChart({ data, title }: { data: Point[]; title: string }) 
       </dl>
       <div className="h-72" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={data} margin={{ top: 12, right: 4, left: 0, bottom: 0 }} barGap={2} barCategoryGap="28%">
+          <ComposedChart data={data} margin={{ top: 12, right: 4, left: 0, bottom: 0 }} barGap={3} barCategoryGap="26%"
+            onMouseMove={state => { const index = state?.activeTooltipIndex; setHover(index == null ? null : Number(index)); }} onMouseLeave={() => setHover(null)}>
             <defs>
               {SERIES.map(series => (
                 <linearGradient key={series.key} id={`${id}-${series.key}`} x1="0" y1="0" x2="0" y2="1">
@@ -94,11 +99,15 @@ export function FinanceChart({ data, title }: { data: Point[]; title: string }) 
             <XAxis dataKey="label" tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} tickMargin={8} />
             <YAxis tickFormatter={compactMoney} tick={{ fill: 'var(--muted)', fontSize: 12 }} axisLine={false} tickLine={false} width={64} />
             {negative && <ReferenceLine y={0} stroke="var(--line-strong)" />}
-            <Tooltip content={props => <ChartTooltip {...props} />} cursor={{ fill: 'var(--hover)', radius: 12 }} />
+            <Tooltip content={props => <ChartTooltip {...props} />} cursor={{ fill: 'var(--accent)', fillOpacity: 0.08, radius: 14 }} animationDuration={160} />
             <Area dataKey="saldo" name="Saldo acumulado" type="monotone" stroke="var(--ink)" strokeWidth={2} fill={`url(#${id}-saldo)`}
               dot={{ r: 4, fill: 'var(--ink)', stroke: 'var(--surface-1)', strokeWidth: 2 }}
               activeDot={{ r: 6, fill: 'var(--ink)', stroke: 'var(--surface-1)', strokeWidth: 2 }} />
-            {SERIES.map(series => <Bar key={series.key} dataKey={series.key} name={series.label} fill={`url(#${id}-${series.key})`} radius={[4, 4, 0, 0]} maxBarSize={20} />)}
+            {SERIES.map(series => (
+              <Bar key={series.key} dataKey={series.key} name={series.label} fill={`url(#${id}-${series.key})`} radius={[6, 6, 0, 0]} maxBarSize={22} activeBar={{ stroke: series.color, strokeWidth: 2 }}>
+                {data.map((point, index) => <Cell key={point.label} fillOpacity={hover == null || hover === index ? 1 : 0.3} style={{ transition: 'fill-opacity 160ms' }} />)}
+              </Bar>
+            ))}
           </ComposedChart>
         </ResponsiveContainer>
       </div>

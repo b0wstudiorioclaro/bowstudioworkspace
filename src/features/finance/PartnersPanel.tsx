@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CircleAlert, CircleCheck, Clock } from 'lucide-react';
+import { ChevronRight, CircleAlert, CircleCheck, Clock } from 'lucide-react';
+import { PartnerDetail } from '@/features/finance/PartnerDetail';
 import { supabase } from '@/lib/supabase';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useProfileAvatars } from '@/hooks/useProfileAvatars';
@@ -27,6 +28,7 @@ export function PartnersPanel({ rows, team, from, to, monthLabel }: { rows: Tran
   const byId = new Map(team.map(member => [member.id, member]));
   const paid = draws.reduce((sum, item) => sum + item.paid, 0);
   const open = draws.reduce((sum, item) => sum + item.pending + item.overdue, 0);
+  const [selected, setSelected] = useState<{ id: string | null; name: string } | null>(null);
 
   return (
     <Panel title="Pró-labore dos sócios" className="mb-4"
@@ -41,10 +43,13 @@ export function PartnersPanel({ rows, team, from, to, monthLabel }: { rows: Tran
               const due = item.paid + item.pending + item.overdue;
               const share = due ? Math.round((item.paid / due) * 100) : 0;
               return (
-                <li key={item.id || 'sem-socio'} className="grid gap-3 rounded-2xl border border-[var(--outline)] bg-[var(--surface-1)] p-4">
+                <li key={item.id || 'sem-socio'}>
+                  <button type="button" onClick={() => setSelected({ id: item.id, name })} aria-label={`Ver o pró-labore de ${name} em detalhe`}
+                    className="group grid h-full w-full gap-3 rounded-2xl border border-[var(--outline)] bg-[var(--surface-1)] p-4 text-left transition-colors hover:border-[var(--line-strong)] hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand)]">
                   <div className="flex items-center gap-3">
                     <Avatar name={name} src={(member?.user_id && avatars[member.user_id]) || member?.photo_url} size={40} />
-                    <div className="min-w-0"><strong className="block truncate">{name}</strong><small className="text-[12px] text-[var(--muted)]">{item.lastPayment ? `Último pagamento em ${date(item.lastPayment)}` : 'Sem pagamentos registrados'}</small></div>
+                    <div className="min-w-0 flex-1"><strong className="block truncate">{name}</strong><small className="text-[12px] text-[var(--muted)]">{item.lastPayment ? `Último pagamento em ${date(item.lastPayment)}` : 'Sem pagamentos registrados'}</small></div>
+                    <ChevronRight size={18} aria-hidden className="shrink-0 text-[var(--muted)] transition-transform group-hover:translate-x-0.5" />
                   </div>
                   <div className="grid grid-cols-2 gap-3">
                     <div><span className="flex items-center gap-1.5 text-[12px] text-[var(--muted)]"><CircleCheck size={13} className="text-[var(--green)]" aria-hidden />Recebido no mês</span><strong className="font-display text-[20px] font-semibold tabular-nums">{money(item.paid)}</strong></div>
@@ -60,11 +65,13 @@ export function PartnersPanel({ rows, team, from, to, monthLabel }: { rows: Tran
                   )}
                   {item.overdue > 0 && <p className="flex items-center gap-1.5 text-[13px] font-bold text-[var(--red)]"><CircleAlert size={14} aria-hidden />{money(item.overdue)} em atraso de meses anteriores</p>}
                   <small className="border-t border-[var(--line)] pt-2 text-[12px] text-[var(--muted)] tabular-nums">Recebido em {from.slice(0, 4)}: <strong className="text-[var(--ink)]">{money(item.yearPaid)}</strong></small>
+                  </button>
                 </li>
               );
             })}
           </ul>
         )}
+      {selected && <PartnerDetail key={selected.id || 'sem-socio'} open onClose={() => setSelected(null)} partnerId={selected.id} name={selected.name} rows={rows} initialYear={from.slice(0, 4)} />}
     </Panel>
   );
 }

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarCheck, CalendarDays, FileCheck2, Hourglass, PiggyBank } from 'lucide-react';
+import { AlertTriangle, ArrowUpRight, CalendarCheck, CalendarDays, FileCheck2, Hourglass, Landmark } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useRecords } from '@/hooks/useRecords';
@@ -59,11 +59,10 @@ export default function DashboardPage() {
         ))}
       </section>
       {finance && (
-        <section aria-label="Financeiro" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <section aria-label="Financeiro" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
           <Kpi label="Faturamento do mês" icon={<ArrowUpRight size={18} />} tone="green" value={money(closing!.income)} detail={`Recebido ${money(closing!.incomeReceived)}`} />
-          <Kpi label="Despesas do mês" icon={<ArrowDownRight size={18} />} tone="red" value={money(closing!.expense)} detail={`Pago ${money(closing!.expensePaid)}`} />
-          <Kpi glow label="Sobra do mês" icon={<PiggyBank size={18} />} tone={closing!.result >= 0 ? 'green' : 'red'} value={money(closing!.result)} detail="Faturamento − despesas" />
-          <Kpi label="A receber no mês" icon={<Hourglass size={18} />} tone="amber" value={money(closing!.incomePending)} detail={finance.overdueReceivables.length ? <span className="font-bold text-[var(--red)]">{finance.overdueReceivables.length} vencida{finance.overdueReceivables.length > 1 ? 's' : ''}</span> : `Em caixa: ${money(finance.balance)}`} />
+          <Kpi label="A receber no mês" icon={<Hourglass size={18} />} tone="amber" value={money(closing!.incomePending)} detail={finance.overdueReceivables.length ? <span className="font-bold text-[var(--red)]">{finance.overdueReceivables.length} vencida{finance.overdueReceivables.length > 1 ? 's' : ''}</span> : 'Nada vencido'} />
+          <Kpi glow className="col-span-2 lg:col-span-1" label="Saldo geral em caixa" icon={<Landmark size={18} />} tone={finance.balance < 0 ? 'red' : undefined} value={money(finance.balance)} detail="Tudo o que já foi recebido menos o que foi pago" />
         </section>
       )}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">

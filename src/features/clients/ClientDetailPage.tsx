@@ -19,6 +19,7 @@ import { ClientFiles } from '@/features/clients/ClientFiles';
 import { useContracts } from '@/features/clients/useContracts';
 import { CLIENT_STATUS, CLIENT_TYPE, CONTRACT_STATUS_OPTIONS, whatsapp } from '@/features/clients/meta';
 import { InvoiceDialog } from '@/features/finance/InvoiceDialog';
+import { ServiceTags } from '@/features/clients/ServiceTags';
 
 type Section = 'geral' | 'cadastro' | 'financeiro' | 'arquivos' | 'historico';
 const STATE_ICON: Record<TxState, LucideIcon> = { pending: Hourglass, overdue: CircleAlert, paid: CircleCheck, cancelled: XCircle };
@@ -95,6 +96,7 @@ export default function ClientDetailPage() {
             <Badge tone={type.tone}><type.icon size={13} aria-hidden />{type.label}</Badge>
             <Badge tone={status.tone}><status.icon size={13} aria-hidden />{status.label}</Badge>
             {can.finance && <Badge tone={contractInfo.tone}><FileText size={12} aria-hidden />{contractInfo.label}</Badge>}
+            {client.services.length > 0 && <ServiceTags services={client.services} max={6} />}
             {client.start_date && <small className="text-[var(--muted)]">Desde {date(client.start_date)}</small>}
           </div>
         </div>
@@ -155,7 +157,7 @@ export default function ClientDetailPage() {
             <dl className="grid gap-4 sm:grid-cols-2">
               {row('Nome', client.name)}{row('Razão social ou empresa', client.company)}
               {row('Tipo', type.label)}{row('Parceria', status.label)}
-              {row('Início', date(client.start_date))}{row('Serviços', client.services.join(', '))}
+              {row('Início', date(client.start_date))}{row('Serviços', client.services.length ? <ServiceTags services={client.services} max={10} /> : null)}
               {row('WhatsApp', client.phone)}{row('E-mail', client.email)}
               <div className="sm:col-span-2">{row('Observações', client.notes && <span className="whitespace-pre-wrap">{client.notes}</span>)}</div>
             </dl>

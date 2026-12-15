@@ -37,6 +37,8 @@ export default function FinancePage() {
   const transactions = useRecords<Transaction>('transactions', { order: { column: 'due_date' }, limit: 5000 });
   const [month, setMonth] = useState(() => today().slice(0, 7));
   const [filter, setFilter] = useState<Filter>('todos');
+  // Período da lista de lançamentos: null acompanha o mês da página; 'all' mostra todos os meses.
+  const [listMonth, setListMonth] = useState<string | null>(null);
   const [editing, setEditing] = useState<Transaction | null | undefined>(undefined);
   const [paying, setPaying] = useState<Transaction | null>(null);
   const [paidOn, setPaidOn] = useState(today());
@@ -50,15 +52,17 @@ export default function FinancePage() {
   const overall = useMemo(() => periodTotals(transactions.rows), [transactions.rows]);
   const series = useMemo(() => monthSeries(transactions.rows, month), [transactions.rows, month]);
 
-  const rows = useMemo(() => transactions.rows.filter(row => {
-    const inMonth = (() => { const day = competence(row); return day >= start && day <= end; })();
+  const period = listMonth || month;
+  const periodMonths = useMemo(() => [...new Set([month, ...transactions.rows.map(row => competence(row).slice(0, 7)).filter(Boolean)])].sort().reverse(), [transactions.rows, month]);
+  const rows = useMemo(() => { const range = period === 'all' ? null : monthRange(period); return transactions.rows.filter(row => {
+    const inMonth = !range || (() => { const day = competence(row); return day >= range.from && day <= range.to; })();
     if (filter === 'vencidos') return txState(row) === 'overdue';
     if (!inMonth) return false;
     if (filter === 'receber') return row.status === 'pending' && row.type === 'income';
     if (filter === 'pagar') return row.status === 'pending' && row.type === 'expense';
     if (filter === 'pagos') return row.status === 'paid';
     return true;
-  }).sort((a, b) => competence(a).localeCompare(competence(b))), [transactions.rows, filter, start, end]);
+  }).sort((a, b) => competence(a).localeCompare(competence(b))); }, [transactions.rows, filter, period]);
   const overdueCount = useMemo(() => transactions.rows.filter(row => txState(row) === 'overdue').length, [transactions.rows]);
   const signed = (row: Transaction) => (isIn(row) ? 1 : -1) * Number(row.amount);
   const net = rows.filter(row => row.status !== 'cancelled').reduce((sum, row) => sum + signed(row), 0);
@@ -106,7 +110,7 @@ export default function FinancePage() {
     ) }] : [])
   ];
 
-  const exportCsv = () => downloadCsv(`financeiro-${month}.csv`, [['Descrição', 'Tipo', 'Categoria', 'Cliente', 'Vencimento', 'Pago em', 'Status', 'Valor'],
+  const exportCsv = () => downloadCsv(`financeiro-${period === 'all' ? 'todos' : period}.csv`, [['Descrição', 'Tipo', 'Categoria', 'Cliente', 'Vencimento', 'Pago em', 'Status', 'Valor'],
     ...rows.map(row => [row.description, TX_TYPE[row.type], row.category, lookups.clientName(row.client_id), row.due_date, row.payment_date, TX_STATUS[row.status].label, Number(row.amount)])]);
   const shift = (amount: number) => setMonth(nextMonth(month, amount));
   const isCurrentMonth = month === today().slice(0, 7);
@@ -169,9 +173,16 @@ export default function FinancePage() {
       <Panel title="Lançamentos">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Segmented label="Filtro" value={filter} onChange={setFilter} options={[
-            { value: 'todos', label: `Todos de ${monthName(month)}` }, { value: 'receber', label: 'A receber' }, { value: 'pagar', label: 'A pagar' }, { value: 'pagos', label: 'Pagos' },
+            { value: 'todos', label: 'Todos' }, { value: 'receber', label: 'A receber' }, { value: 'pagar', label: 'A pagar' }, { value: 'pagos', label: 'Pagos' },
             { value: 'vencidos', label: `Vencidos${overdueCount ? ` (${overdueCount})` : ''}` }]} />
-          <span className="sm:hidden"><Button icon={<Download size={16} />} onClick={exportCsv} disabled={!rows.length}>CSV</Button></span>
+          <div className="flex items-center gap-2">
+            <label className="sr-only" htmlFor="lancamentos-periodo">Período dos lançamentos</label>
+            <select id="lancamentos-periodo" className="control !w-auto" value={period} onChange={event => setListMonth(event.target.value === month ? null : event.target.value)} disabled={filter === 'vencidos'}>
+              {periodMonths.map(value => <option key={value} value={value}>{monthName(value, true).replace(/^./, letter => letter.toUpperCase())}</option>)}
+              <option value="all">Todos os meses</option>
+            </select>
+            <span className="sm:hidden"><Button icon={<Download size={16} />} onClick={exportCsv} disabled={!rows.length}>CSV</Button></span>
+          </div>
         </div>
         <DataTable rows={rows} columns={columns} loading={transactions.loading} caption="Lançamentos" pageSize={25}
           empty={emptyRows(filter === 'vencidos' ? 'Nenhuma conta vencida' : 'Nenhum lançamento neste filtro', filter === 'vencidos' ? 'Tudo em dia.' : 'Troque o mês ou crie um lançamento.')}

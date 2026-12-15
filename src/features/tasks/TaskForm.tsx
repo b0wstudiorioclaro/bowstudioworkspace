@@ -15,7 +15,7 @@ export type TaskDraft = Partial<Task>;
 
 /** Criação e edição de demanda com checklist. Valida vínculo cliente × projeto antes de gravar. */
 export function TaskForm({ task, preset, onClose, onSave }: { task?: Task | null; preset?: TaskDraft; onClose: () => void; onSave: (values: TaskDraft) => Promise<void> }) {
-  const { clientOptions, projects, teamOptions } = useLookups();
+  const { clients, projects, teamOptions } = useLookups();
   const base = { ...preset, ...task };
   const [values, setValues] = useState({
     title: base.title || '', description: base.description || '', category: base.category || 'Interna', client_id: base.client_id || '', project_id: base.project_id || '',
@@ -26,6 +26,8 @@ export function TaskForm({ task, preset, onClose, onSave }: { task?: Task | null
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const set = (name: keyof typeof values, value: string) => setValues(current => ({ ...current, [name]: value, ...(name === 'client_id' ? { project_id: '' } : {}) }));
+  // Só clientes ativos; numa demanda antiga, o cliente atual continua na lista mesmo se não estiver mais ativo.
+  const clientOptions = clients.filter(client => client.status === 'ativo' || client.id === base.client_id).map(client => ({ value: client.id, label: client.name }));
   const projectOptions = projects.filter(project => !values.client_id || project.client_id === values.client_id).map(project => ({ value: project.id, label: project.name }));
 
   const submit = async (event: FormEvent) => {

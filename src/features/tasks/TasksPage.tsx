@@ -8,11 +8,11 @@ import { Button } from '@/components/ui/Button';
 import { DataTable, emptyRows, type Column } from '@/components/ui/DataTable';
 import { ErrorBanner } from '@/components/ui/Feedback';
 import { PageHeader, Panel, Segmented } from '@/components/ui/Layout';
-import { StatusBadge } from '@/components/ui/StatusBadge';
+import { StatusBadge, StatusSelect } from '@/components/ui/StatusBadge';
 import { displayStatus, isOpenStatus, isOverdue, shiftDay, today } from '@/utils/domain';
 import { date } from '@/utils/format';
-import { PRIORITY, STATUS, WORK_STATUSES } from '@/utils/labels';
-import type { Task, WorkStatus } from '@/types';
+import { PRIORITY } from '@/utils/labels';
+import type { Task } from '@/types';
 import { TaskForm } from '@/features/tasks/TaskForm';
 import { useTasks } from '@/features/tasks/useTasks';
 
@@ -49,10 +49,7 @@ export default function TasksPage() {
     { key: 'status', label: 'Status', render: task => can.client ? <StatusBadge status={displayStatus(task)} /> : (
       <div className="flex flex-wrap items-center gap-2">
         {isOverdue(task) && <StatusBadge status="atrasado" />}
-        <label className="sr-only" htmlFor={`status-${task.id}`}>Status de {task.title}</label>
-        <select id={`status-${task.id}`} className="control !min-h-9 !w-auto !py-1" value={task.status} onChange={event => void tasks.changeStatus(task, event.target.value as WorkStatus)}>
-          {WORK_STATUSES.map(value => <option key={value} value={value}>{STATUS[value].label}</option>)}
-        </select>
+        <StatusSelect label={`Status de ${task.title}`} value={task.status} onChange={status => void tasks.changeStatus(task, status)} />
       </div>
     ) },
     ...(can.manage ? [{ key: 'actions', label: 'Ações', className: 'w-px', render: (task: Task) => (

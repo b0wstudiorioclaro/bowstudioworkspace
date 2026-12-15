@@ -12,6 +12,7 @@ import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { Avatar, Segmented } from '@/components/ui/Layout';
 import { parseMoney } from '@/utils/format';
 import { CONTRACT_STATUS_OPTIONS, PAYMENT_METHODS } from '@/features/clients/meta';
+import { ServicePicker } from '@/features/clients/ServiceTags';
 import type { Client, ClientContract } from '@/types';
 
 
@@ -129,7 +130,7 @@ export function ClientForm({ client, defaultCategory, onClose, onSaved }: { clie
           <TextField label="Razão social ou empresa" value={values.company} onChange={event => set('company', event.target.value)} />
           <SelectField label="Status da parceria" value={values.status} options={[{ value: 'ativo', label: 'Ativo' }, { value: 'pausado', label: 'Pausado' }, { value: 'encerrado', label: 'Encerrado' }]} onChange={event => set('status', event.target.value)} />
           <TextField label="Início da parceria" type="date" value={values.start_date} onChange={event => set('start_date', event.target.value)} />
-          <TextField label="Serviços contratados" hint="Separe por vírgulas." value={values.services} onChange={event => set('services', event.target.value)} />
+          <div className="sm:col-span-2"><ServicePicker value={values.services.split(',').map(item => item.trim()).filter(Boolean)} onChange={list => set('services', list.map(item => item.replace(/,/g, ' ')).join(', '))} /></div>
         </fieldset>
 
         <fieldset className="grid gap-4 sm:grid-cols-2">

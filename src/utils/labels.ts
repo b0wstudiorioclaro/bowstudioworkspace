@@ -1,17 +1,17 @@
 import type { ApprovalStatus, DisplayStatus, LeadStage, OrgRole, Priority, TransactionStatus, TransactionType } from '@/types';
 
-type Tone = 'neutral' | 'blue' | 'purple' | 'amber' | 'cyan' | 'green' | 'red' | 'orange';
+type Tone = 'neutral' | 'blue' | 'purple' | 'amber' | 'cyan' | 'green' | 'red' | 'orange' | 'pink';
 
 /** Status padronizados: o mesmo rótulo e tom em todos os módulos, nos dois temas. */
 export const STATUS: Record<DisplayStatus, { label: string; tone: Tone }> = {
-  pendente: { label: 'Pendente', tone: 'neutral' },
+  pendente: { label: 'Pendente', tone: 'amber' },
   em_andamento: { label: 'Em andamento', tone: 'blue' },
   concluido: { label: 'Concluído', tone: 'green' },
   atrasado: { label: 'Atrasado', tone: 'red' },
   pausado: { label: 'Pausado', tone: 'orange' },
   esperando_material: { label: 'Esperando material', tone: 'cyan' },
   esperando_retorno: { label: 'Esperando retorno', tone: 'purple' },
-  em_aprovacao: { label: 'Em aprovação', tone: 'amber' },
+  em_aprovacao: { label: 'Em aprovação', tone: 'pink' },
   cancelado: { label: 'Cancelado', tone: 'neutral' }
 };
 export const WORK_STATUSES = ['pendente', 'em_andamento', 'esperando_material', 'esperando_retorno', 'em_aprovacao', 'pausado', 'concluido', 'cancelado'] as const;
@@ -35,6 +35,6 @@ export const TX_STATUS: Record<TransactionStatus, { label: string; tone: Tone }>
 /** Situação exibida (com "vencido" derivado do vencimento). Receita paga aparece como "Recebido". */
 export const TX_STATE: Record<import('@/utils/domain').TxState, { label: string; tone: Tone }> = { pending: { label: 'A vencer', tone: 'amber' }, overdue: { label: 'Vencido', tone: 'red' }, paid: { label: 'Pago', tone: 'green' }, cancelled: { label: 'Cancelado', tone: 'neutral' } };
 export const TX_TONE: Record<TransactionType, Tone> = { income: 'green', expense: 'red', transfer_in: 'cyan', transfer_out: 'orange' };
-export const APPROVAL: Record<ApprovalStatus, { label: string; tone: Tone }> = { pending: { label: 'Em aprovação', tone: 'amber' }, approved: { label: 'Aprovado', tone: 'green' }, changes_requested: { label: 'Ajustes pedidos', tone: 'orange' } };
+export const APPROVAL: Record<ApprovalStatus, { label: string; tone: Tone }> = { pending: { label: 'Em aprovação', tone: 'pink' }, approved: { label: 'Aprovado', tone: 'green' }, changes_requested: { label: 'Ajustes pedidos', tone: 'orange' } };
 export const options = <T extends string>(map: Record<T, string | { label: string }>) =>
   (Object.entries(map) as Array<[T, string | { label: string }]>).map(([value, item]) => ({ value, label: typeof item === 'string' ? item : item.label }));
