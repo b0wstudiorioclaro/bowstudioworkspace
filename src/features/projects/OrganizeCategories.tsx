@@ -9,6 +9,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { projectCategory } from '@/features/clients/meta';
 import { useTags } from '@/features/tags/useTags';
 import { inferProjectCategory, PROJECT_CATEGORIES, SERVICE_OF_CATEGORY, SERVICE_OF_TASK } from '@/features/projects/categories';
+import { createDefaultStages } from '@/features/projects/stages';
 import type { Client, Project, Task } from '@/types';
 
 interface Plan {
@@ -75,11 +76,12 @@ export function OrganizeCategories() {
       }
       for (const client of plan.missing) {
         const service = client.services?.[0];
-        const { error } = await supabase.from('projects').insert({
+        const { data: created, error } = await supabase.from('projects').insert({
           organization_id: orgId, client_id: client.id, name: service ? `${client.name} · ${service}` : client.name, category: projectCategory(service),
-          status: 'pendente', priority: 'normal', start_date: client.start_date, description: 'Criado com o cadastro do cliente.'
-        });
+          status: 'pendente', priority: 'normal', start_date: client.start_date, description: null
+        }).select('id').single();
         if (error) throw new Error(friendlyError(error));
+        await createDefaultStages(orgId, (created as { id: string }).id);
         done++;
       }
       for (const { client, services } of plan.services) {

@@ -58,12 +58,22 @@ await step('cadastra cliente', async () => {
 await step('cadastra projeto vinculado', async () => {
   await page.getByRole('link', { name: 'Projetos' }).click();
   await page.getByRole('button', { name: 'Novo projeto' }).click();
-  await page.getByLabel('Nome do projeto *').fill('Landing page Clínica Norte');
+  await page.getByLabel(/^Nome do projeto/).fill('Landing page Clínica Norte');
   await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Clínica Norte' });
-  await page.getByLabel('Status *').selectOption({ label: 'Em andamento' });
-  await page.getByLabel('Prioridade *').selectOption({ label: 'Alta' });
+  await page.getByLabel(/^Status/).selectOption({ label: 'Em andamento' });
+  await page.getByLabel(/^Prioridade/).selectOption({ label: 'Alta' });
+  // Escopo: tira duas etapas que este projeto não vai ter.
+  await page.getByRole('checkbox', { name: /Primeiro protótipo/ }).uncheck();
+  await page.getByRole('checkbox', { name: /Ajustes finos/ }).uncheck();
+  await page.getByLabel('Observações').fill('Cliente quer a página no ar antes do Carnaval.');
   await page.getByRole('button', { name: 'Salvar' }).click();
   await page.getByText('Landing page Clínica Norte').first().waitFor();
+  await page.getByRole('button', { name: /Landing page Clínica Norte/ }).first().click();
+  await page.getByText('Reunião de arquitetura de informação').waitFor();
+  assert.equal(await page.getByText('Primeiro protótipo').count(), 0, 'etapa desmarcada não aparece');
+  await page.getByRole('group', { name: 'Andamento de Reunião de briefing' }).getByRole('button', { name: 'Concluído' }).click();
+  await page.getByText('1 de 4 etapas concluídas').waitFor();
+  await page.getByText('Cliente quer a página no ar antes do Carnaval.').waitFor();
 });
 await step('cria demanda atrasada e muda o status', async () => {
   await page.getByRole('link', { name: 'Demandas' }).click();

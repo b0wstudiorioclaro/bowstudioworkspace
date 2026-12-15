@@ -12,7 +12,7 @@ import { FinanceChart } from '@/features/finance/FinanceChart';
 import { displayStatus, financeSummary, isOpenStatus, isOverdue, monthRange, monthSeries, periodTotals, projectProgress, shiftDay, today } from '@/utils/domain';
 import { dateTime, money } from '@/utils/format';
 import { STATUS } from '@/utils/labels';
-import type { Approval, AuditLog, DisplayStatus, Task, Transaction } from '@/types';
+import type { Approval, AuditLog, Deliverable, DisplayStatus, Task, Transaction } from '@/types';
 
 const ORDER: DisplayStatus[] = ['atrasado', 'pendente', 'em_andamento', 'esperando_material', 'esperando_retorno', 'em_aprovacao', 'pausado', 'concluido'];
 const TONE_VAR: Record<string, string> = { neutral: 'var(--tone-neutral-fg)', blue: 'var(--blue)', purple: 'var(--purple)', amber: 'var(--amber)', cyan: 'var(--cyan)', green: 'var(--green)', red: 'var(--red)', orange: 'var(--orange)' };
@@ -22,6 +22,7 @@ export default function DashboardPage() {
   const { can, membership } = useCurrentOrg();
   const lookups = useLookups();
   const tasks = useRecords<Task>('tasks', { realtime: true });
+  const stages = useRecords<Deliverable>('project_deliverables', { select: 'id, project_id, status, organization_id, created_at', limit: 5000 });
   const approvals = useRecords<Approval>('approvals', { match: { status: 'pending' } });
   const transactions = useRecords<Transaction>('transactions', { enabled: can.finance, limit: 5000 });
   const activity = useRecords<AuditLog & { id: string }>('audit_logs', { enabled: can.admin, limit: 8 });
@@ -78,7 +79,7 @@ export default function DashboardPage() {
         </Panel>
         <Panel title="Projetos em andamento" actions={<Link to="/projetos" className="pill no-underline">Ver projetos</Link>}>
           {!activeProjects.length ? <EmptyState title="Nenhum projeto ativo" /> : (
-            <ul className="grid gap-3">{activeProjects.map(project => { const progress = projectProgress(project, tasks.rows); return (
+            <ul className="grid gap-3">{activeProjects.map(project => { const progress = projectProgress(project, tasks.rows, stages.rows); return (
               <li key={project.id} className="grid gap-1 border-t border-[var(--line)] pt-3 first:border-0 first:pt-0"><span className="flex justify-between gap-2"><strong className="truncate">{project.name}</strong><b className="tabular-nums">{progress.percent}%</b></span>
                 <small className="text-[var(--muted)]">{lookups.clientName(project.client_id)}</small><progress className="h-1.5 w-full overflow-hidden rounded-full accent-[var(--brand)]" max={100} value={progress.percent} aria-label={`Progresso de ${project.name}`} /></li>
             ); })}</ul>

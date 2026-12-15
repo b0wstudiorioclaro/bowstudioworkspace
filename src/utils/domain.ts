@@ -28,12 +28,13 @@ export function contractState(contract: Pick<ClientContract, 'contract_status' |
   return contract.expires_at <= shiftDay(day, 30) ? 'vencendo' : 'assinado';
 }
 
-/** Progresso: demandas concluídas sobre as consideradas; canceladas ficam fora. */
+/**
+ * Progresso do projeto. Com etapas no escopo (entregáveis), conta as etapas concluídas;
+ * sem etapas, conta as demandas concluídas do projeto.
+ */
 export function projectProgress(project: Pick<Project, 'id'>, tasks: Task[], deliverables: Deliverable[] = []) {
-  const rows = [
-    ...deliverables.filter(item => item.project_id === project.id && item.status !== 'cancelado'),
-    ...tasks.filter(item => item.project_id === project.id && !item.archived_at && item.status !== 'cancelado')
-  ];
+  const stages = deliverables.filter(item => item.project_id === project.id && item.status !== 'cancelado');
+  const rows = stages.length ? stages : tasks.filter(item => item.project_id === project.id && !item.archived_at && item.status !== 'cancelado');
   const done = rows.filter(row => row.status === 'concluido').length;
   return { done, total: rows.length, percent: rows.length ? Math.round((done * 100) / rows.length) : 0 };
 }

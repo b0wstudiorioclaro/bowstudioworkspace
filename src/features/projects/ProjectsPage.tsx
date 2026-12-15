@@ -1,67 +1,207 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { CheckCircle2, ChevronDown, Circle, CircleDot, ListChecks, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
+import { useToast } from '@/contexts/ToastContext';
 import { useLookups } from '@/hooks/useLookups';
 import { useRecords } from '@/hooks/useRecords';
-import { ResourcePage } from '@/components/ResourcePage';
+import { useConfirm } from '@/components/ui/Confirm';
+import { Button } from '@/components/ui/Button';
+import { EmptyState, ErrorBanner, Skeleton } from '@/components/ui/Feedback';
+import { PageHeader, Panel } from '@/components/ui/Layout';
 import { Badge, StatusBadge } from '@/components/ui/StatusBadge';
 import { projectHealth, projectProgress, type Health } from '@/utils/domain';
-import { date } from '@/utils/format';
-import { PRIORITY, STATUS, WORK_STATUSES, options } from '@/utils/labels';
+import { cn, date } from '@/utils/format';
 import { useTags } from '@/features/tags/useTags';
 import { categoryTone, PROJECT_CATEGORIES } from '@/features/projects/categories';
 import { OrganizeCategories } from '@/features/projects/OrganizeCategories';
-import type { Project, Task } from '@/types';
+import { ProjectForm } from '@/features/projects/ProjectForm';
+import type { Deliverable, Project, Task, WorkStatus } from '@/types';
 
 const HEALTH: Record<Health, { label: string; tone: string }> = { no_prazo: { label: 'No prazo', tone: 'green' }, em_risco: { label: 'Em risco', tone: 'amber' }, atrasado: { label: 'Atrasado', tone: 'red' }, concluido: { label: 'Concluído', tone: 'neutral' } };
 /** Encerrado: concluído, cancelado ou arquivado. O resto está em andamento. */
 const closed = (project: Project) => project.status === 'concluido' || project.status === 'cancelado' || Boolean(project.archived_at);
+/** Andamento de cada etapa do escopo: cor sempre com ícone e texto. */
+const STAGE_STATES: Array<{ value: WorkStatus; label: string; short: string; tone: string; icon: typeof Circle }> = [
+  { value: 'pendente', label: 'Pendente', short: 'Pendente', tone: 'amber', icon: Circle },
+  { value: 'em_andamento', label: 'Em andamento', short: 'Andamento', tone: 'blue', icon: CircleDot },
+  { value: 'concluido', label: 'Concluído', short: 'Concluído', tone: 'green', icon: CheckCircle2 }
+];
 
+/** Projetos ativos e encerrados; cada um abre para acompanhar as etapas do escopo. */
 export default function ProjectsPage() {
   const { can } = useCurrentOrg();
+  const notify = useToast();
+  const confirm = useConfirm();
   const lookups = useLookups();
   const { forScope } = useTags();
+  const projects = useRecords<Project>('projects', { order: { column: 'deadline', ascending: true } });
+  const deliverables = useRecords<Deliverable>('project_deliverables', { order: { column: 'position', ascending: true }, limit: 5000 });
   const tasks = useRecords<Task>('tasks', { select: 'id, project_id, status, archived_at, organization_id, created_at' });
-  const progress = useMemo(() => (project: Project) => projectProgress(project, tasks.rows), [tasks.rows]);
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<string[]>([]);
+  const [editing, setEditing] = useState<Project | null | undefined>(undefined);
+
   const tags = forScope('projetos');
   const categories = [...PROJECT_CATEGORIES, ...tags.map(tag => tag.name).filter(name => !PROJECT_CATEGORIES.includes(name))];
   const tone = (category: string) => tags.find(tag => tag.name === category)?.tone || categoryTone(category) || 'neutral';
+  const stagesOf = (id: string) => deliverables.rows.filter(item => item.project_id === id).sort((a, b) => a.position - b.position);
+
+  const filtered = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    return text ? projects.rows.filter(row => `${row.name} ${lookups.clientName(row.client_id)} ${row.category || ''}`.toLowerCase().includes(text)) : projects.rows;
+  }, [projects.rows, query, lookups]);
+  const groups = [
+    { key: 'ativos', title: 'Projetos ativos', rows: filtered.filter(row => !closed(row)), empty: 'Nenhum projeto em andamento' },
+    { key: 'encerrados', title: 'Projetos encerrados', rows: filtered.filter(closed), empty: 'Nenhum projeto encerrado' }
+  ];
+
+  const toggle = (id: string) => setOpen(list => list.includes(id) ? list.filter(item => item !== id) : [...list, id]);
+
+  const setStage = async (project: Project, stage: Deliverable, status: WorkStatus) => {
+    if (stage.status === status) return;
+    try {
+      await deliverables.update(stage.id, { status });
+      // Primeira etapa que sai de pendente coloca o projeto em andamento.
+      if (status !== 'pendente' && project.status === 'pendente') await projects.update(project.id, { status: 'em_andamento' });
+    } catch (failure) { notify((failure as Error).message, { error: true }); }
+  };
+
+  const finish = async (project: Project) => {
+    const previous = project.status;
+    try {
+      await projects.update(project.id, { status: 'concluido' });
+      notify(`${project.name} concluído e movido para encerrados`, { undo: async () => { await projects.update(project.id, { status: previous }); } });
+    } catch (failure) { notify((failure as Error).message, { error: true }); }
+  };
+
+  const destroy = async (project: Project) => {
+    if (!await confirm({ title: 'Excluir projeto?', message: `“${project.name}” e as etapas dele serão excluídos. As demandas e os lançamentos continuam no sistema, sem o vínculo com o projeto.` })) return;
+    const stages = stagesOf(project.id);
+    try {
+      await projects.remove(project.id);
+      const snapshot = Object.fromEntries(Object.entries(project).filter(([, value]) => typeof value !== 'object' || value === null || Array.isArray(value)));
+      notify(`${project.name} excluído`, { undo: async () => {
+        try {
+          await projects.insert(snapshot as Partial<Project>);
+          for (const stage of stages) await deliverables.insert({ id: stage.id, project_id: stage.project_id, title: stage.title, status: stage.status, due_date: stage.due_date, position: stage.position });
+          notify('Exclusão desfeita');
+        } catch (failure) { notify((failure as Error).message, { error: true }); }
+      } });
+    } catch (failure) { notify((failure as Error).message, { error: true }); }
+  };
+
+  const loading = projects.loading || deliverables.loading;
+
   return (
-    <ResourcePage<Project> config={{
-      table: 'projects', title: 'Projetos', entity: 'projeto', description: 'Progresso calculado pelas demandas concluídas e saúde de cada projeto pelo prazo.',
-      order: { column: 'deadline', ascending: true }, canCreate: can.manage, canEdit: can.manage, canDelete: can.manage,
-      deleteImpact: 'As demandas e os lançamentos continuam no sistema, sem o vínculo com o projeto.',
-      toolbar: <OrganizeCategories />,
-      groups: [
-        { key: 'ativos', title: 'Projetos ativos', filter: project => !closed(project), empty: 'Nenhum projeto em andamento' },
-        { key: 'encerrados', title: 'Projetos encerrados', filter: closed, empty: 'Nenhum projeto encerrado' }
-      ],
-      fields: [
-        { name: 'name', label: 'Nome do projeto', required: true, full: true },
-        { name: 'client_id', label: 'Cliente', type: 'select', options: lookups.clientOptions },
-        { name: 'category', label: 'Categoria', type: 'select', options: categories.map(value => ({ value, label: value })) },
-        { name: 'status', label: 'Status', type: 'select', required: true, options: WORK_STATUSES.map(value => ({ value, label: STATUS[value].label })) },
-        { name: 'priority', label: 'Prioridade', type: 'select', required: true, options: options(PRIORITY) },
-        { name: 'start_date', label: 'Início', type: 'date' },
-        { name: 'deadline', label: 'Entrega', type: 'date' },
-        { name: 'description', label: 'Escopo e observações', type: 'textarea' }
-      ],
-      prepare: values => {
-        if (values.deadline && values.start_date && String(values.deadline) < String(values.start_date)) throw new Error('A entrega precisa ser igual ou posterior ao início.');
-        return { ...values, status: values.status || 'pendente', priority: values.priority || 'normal' };
-      },
-      searchText: row => `${row.name} ${lookups.clientName(row.client_id)} ${row.category || ''}`, label: row => row.name,
-      columns: [
-        { key: 'name', label: 'Projeto', render: row => (
-          <span className="grid gap-1">
-            <strong>{row.name}</strong>
-            <span className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-[var(--muted)]">{lookups.clientName(row.client_id)}{row.category ? <span className={`badge tone-${tone(row.category)} !text-[11.5px]`}>{row.category}</span> : <span className="badge tone-neutral !text-[11.5px]">Sem categoria</span>}</span>
-          </span>
-        ) },
-        { key: 'status', label: 'Status', render: row => <StatusBadge status={row.status} /> },
-        { key: 'progress', label: 'Progresso', render: row => { const value = progress(row); return <span className="flex min-w-32 items-center gap-2"><progress className="h-1.5 flex-1 accent-[var(--brand)]" max={100} value={value.percent} aria-label={`Progresso de ${row.name}`} /><b className="tabular-nums">{value.percent}%</b></span>; } },
-        { key: 'health', label: 'Saúde', render: row => { const health = HEALTH[projectHealth(row, progress(row).percent)]; return <Badge tone={health.tone}>{health.label}</Badge>; } },
-        { key: 'deadline', label: 'Entrega', render: row => date(row.deadline) }
-      ]
-    }} />
+    <>
+      <PageHeader title="Projetos" description="Cada projeto abre para mostrar as etapas do escopo; o progresso conta as etapas concluídas."
+        actions={<><OrganizeCategories />{can.manage && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Novo projeto</Button>}</>} />
+      {(projects.error || deliverables.error) && <div className="mb-4"><ErrorBanner message={projects.error || deliverables.error} onRetry={() => { void projects.reload(); void deliverables.reload(); }} /></div>}
+      <div className="grid gap-4">
+        <label className="relative block max-w-sm">
+          <span className="sr-only">Buscar projeto</span>
+          <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
+          <input className="control pl-9" placeholder="Buscar projeto ou cliente" value={query} onChange={event => setQuery(event.target.value)} />
+        </label>
+        {groups.map(group => (
+          <Panel key={group.key} title={group.title} actions={!loading && <span className="text-[13px] text-[var(--muted)] tabular-nums">{group.rows.length} {group.rows.length === 1 ? 'projeto' : 'projetos'}</span>}>
+            {loading ? <Skeleton rows={3} /> : !group.rows.length ? <EmptyState title={query ? 'Nada encontrado' : group.empty} text={query ? 'Ajuste a busca.' : undefined} /> : (
+              <ul className="grid gap-2">
+                {group.rows.map(project => {
+                  const stages = stagesOf(project.id);
+                  const progress = projectProgress(project, tasks.rows, deliverables.rows);
+                  const health = HEALTH[projectHealth(project, progress.percent)];
+                  const expanded = open.includes(project.id);
+                  const panelId = `etapas-${project.id}`;
+                  return (
+                    <li key={project.id} className={cn('rounded-2xl border bg-[var(--surface-1)] transition-colors', expanded ? 'border-[var(--line-strong)]' : 'border-[var(--outline)] hover:border-[var(--line-strong)]')}>
+                      <div className="flex items-start gap-2 p-3 sm:items-center sm:p-4">
+                        <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => toggle(project.id)}
+                          className="grid min-w-0 flex-1 items-center gap-x-5 gap-y-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--brand)] lg:grid-cols-[minmax(0,1.5fr)_auto_minmax(180px,1fr)_auto]">
+                          <span className="flex min-w-0 items-center gap-2.5">
+                            <ChevronDown size={18} aria-hidden className={cn('shrink-0 text-[var(--muted)] transition-transform duration-200 motion-reduce:transition-none', !expanded && '-rotate-90')} />
+                            <span className="grid min-w-0 gap-1">
+                              <strong className="truncate text-[15px]">{project.name}</strong>
+                              <span className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-[var(--muted)]">
+                                {lookups.clientName(project.client_id)}
+                                <span className={`badge tone-${project.category ? tone(project.category) : 'neutral'} !text-[11.5px]`}>{project.category || 'Sem categoria'}</span>
+                              </span>
+                            </span>
+                          </span>
+                          <span className="flex flex-wrap items-center gap-2 pl-7 lg:pl-0"><StatusBadge status={project.status} /><Badge tone={health.tone}>{health.label}</Badge></span>
+                          <span className="grid gap-1 pl-7 lg:pl-0">
+                            <span className="flex items-center gap-2">
+                              <span className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--surface-2)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} aria-label={`Progresso de ${project.name}`}>
+                                <span className={cn('block h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none', progress.percent === 100 ? 'bg-[var(--green)]' : 'bg-[var(--brand)]')} style={{ width: `${progress.percent}%` }} />
+                              </span>
+                              <b className="w-10 text-right text-[13px] tabular-nums">{progress.percent}%</b>
+                            </span>
+                            <small className="text-[12px] text-[var(--muted)] tabular-nums">{stages.length ? `${progress.done} de ${progress.total} etapas concluídas` : progress.total ? `${progress.done} de ${progress.total} demandas concluídas` : 'Sem etapas no escopo'}</small>
+                          </span>
+                          <span className="pl-7 text-[13px] whitespace-nowrap text-[var(--muted)] lg:pl-0 lg:text-right">Entrega <b className="text-[var(--ink)]">{date(project.deadline)}</b></span>
+                        </button>
+                        {can.manage && (
+                          <span className="flex shrink-0 gap-1">
+                            <Button variant="ghost" iconOnly label={`Editar ${project.name}`} icon={<Pencil size={16} />} onClick={() => setEditing(project)} />
+                            <Button variant="ghost" iconOnly label={`Excluir ${project.name}`} icon={<Trash2 size={16} />} onClick={() => void destroy(project)} />
+                          </span>
+                        )}
+                      </div>
+
+                      <div id={panelId} hidden={!expanded} className="border-t border-[var(--line)] px-3 pt-3 pb-4 sm:px-4">
+                        {stages.length ? (
+                          <ol className="grid gap-2" aria-label={`Etapas de ${project.name}`}>
+                            {stages.map((stage, index) => {
+                              const state = STAGE_STATES.find(item => item.value === stage.status) || STAGE_STATES[0];
+                              return (
+                                <li key={stage.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-[var(--surface-2)] px-3 py-2.5">
+                                  <span aria-hidden className={`badge tone-${state.tone} !grid size-7 shrink-0 place-items-center !rounded-full !p-0`}>{stage.status === 'concluido' ? <CheckCircle2 size={15} /> : <b className="text-[12px] tabular-nums">{index + 1}</b>}</span>
+                                  <span className={cn('min-w-0 flex-1 font-medium', stage.status === 'concluido' && 'text-[var(--muted)] line-through decoration-[var(--muted)]')}>{stage.title}</span>
+                                  {can.manage ? (
+                                    <span role="group" aria-label={`Andamento de ${stage.title}`} className="grid w-full grid-cols-3 gap-1 sm:flex sm:w-auto">
+                                      {STAGE_STATES.map(option => (
+                                        <button key={option.value} type="button" aria-label={option.label} aria-pressed={stage.status === option.value} onClick={() => void setStage(project, stage, option.value)}
+                                          className={cn(`badge tone-${option.tone} !min-h-9 justify-center !px-2 !text-[12px] whitespace-nowrap transition-[opacity,box-shadow] sm:!min-h-8 sm:!px-2.5`, stage.status === option.value ? 'shadow-[inset_0_0_0_1.5px_var(--tone-fg)]' : 'opacity-55 grayscale-[.5] hover:opacity-100 hover:grayscale-0')}>
+                                          <option.icon size={13} aria-hidden className="hidden shrink-0 sm:block" /><span className="sm:hidden">{option.short}</span><span className="hidden sm:inline">{option.label}</span>
+                                        </button>
+                                      ))}
+                                    </span>
+                                  ) : <Badge tone={state.tone}><state.icon size={13} aria-hidden />{state.label}</Badge>}
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        ) : (
+                          <div className="flex flex-wrap items-center gap-3 text-[14px] text-[var(--muted)]">
+                            <ListChecks size={18} aria-hidden />Nenhuma etapa no escopo deste projeto.
+                            {can.manage && <Button onClick={() => setEditing(project)}>Definir escopo</Button>}
+                          </div>
+                        )}
+                        {can.manage && stages.length > 0 && progress.percent === 100 && !closed(project) && (
+                          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-[color-mix(in_srgb,var(--green)_40%,transparent)] bg-[color-mix(in_srgb,var(--green)_8%,transparent)] px-3 py-2.5 text-[14px]">
+                            <CheckCircle2 size={18} className="text-[var(--green)]" aria-hidden />Todas as etapas concluídas.
+                            <Button variant="primary" className="ml-auto" onClick={() => void finish(project)}>Concluir projeto</Button>
+                          </div>
+                        )}
+                        {project.description && (
+                          <div className="mt-4 grid gap-1">
+                            <h3 className="text-[13px] font-bold text-[var(--muted)]">Observações</h3>
+                            <p className="text-[14px] leading-relaxed whitespace-pre-line text-pretty">{project.description}</p>
+                          </div>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Panel>
+        ))}
+      </div>
+      {editing !== undefined && (
+        <ProjectForm key={editing?.id || 'new'} project={editing} deliverables={deliverables.rows} categories={categories} api={projects}
+          onClose={() => setEditing(undefined)} />
+      )}
+    </>
   );
 }

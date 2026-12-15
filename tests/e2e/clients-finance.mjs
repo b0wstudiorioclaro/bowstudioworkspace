@@ -177,6 +177,12 @@ await step('projetos e social media por cliente', async () => {
   await nav('Projetos');
   await page.locator('.panel', { hasText: 'Projetos ativos' }).getByText('Casa Vértice').first().waitFor();
   await page.getByRole('heading', { name: 'Projetos encerrados' }).waitFor();
+  // Projeto criado com o cliente já vem com as 6 etapas do processo.
+  await page.getByText('0 de 6 etapas concluídas').waitFor();
+  await page.getByRole('button', { name: /^Casa Vértice/ }).first().click();
+  await page.getByRole('group', { name: 'Andamento de Primeiro protótipo' }).getByRole('button', { name: 'Em andamento' }).click();
+  await page.getByText('0 de 6 etapas concluídas').waitFor();
+  await page.locator('.panel', { hasText: 'Projetos ativos' }).getByText('Em andamento').first().waitFor();
   await shot('04a-projetos');
   await nav('Social Media');
   const cliente = page.getByLabel('Cliente', { exact: true });

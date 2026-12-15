@@ -1,0 +1,124 @@
+import { useState, type FormEvent } from 'react';
+import { Check, Plus } from 'lucide-react';
+import { useCurrentOrg } from '@/contexts/OrgContext';
+import { useToast } from '@/contexts/ToastContext';
+import { useLookups } from '@/hooks/useLookups';
+import { Dialog } from '@/components/ui/Dialog';
+import { Button } from '@/components/ui/Button';
+import { SelectField, TextArea, TextField } from '@/components/ui/Field';
+import { PRIORITY, STATUS, WORK_STATUSES, options } from '@/utils/labels';
+import { cn } from '@/utils/format';
+import { PROJECT_STAGES, syncStages } from '@/features/projects/stages';
+import type { Deliverable, Project } from '@/types';
+
+interface Api {
+  insert: (row: Partial<Project>) => Promise<Project>;
+  update: (id: string, patch: Partial<Project>) => Promise<unknown>;
+}
+
+/**
+ * Novo projeto ou edição: dados do projeto, escopo (as etapas do processo que este cliente vai ter,
+ * marcadas em caixinhas) e observações. As etapas viram a lista de acompanhamento do projeto.
+ */
+export function ProjectForm({ project, deliverables, categories, api, onClose }: {
+  project: Project | null; deliverables: Deliverable[]; categories: string[]; api: Api; onClose: () => void;
+}) {
+  const { orgId } = useCurrentOrg();
+  const notify = useToast();
+  const lookups = useLookups();
+  const current = project ? deliverables.filter(item => item.project_id === project.id).sort((a, b) => a.position - b.position).map(item => item.title) : null;
+  const [values, setValues] = useState({
+    name: project?.name || '', client_id: project?.client_id || '', category: project?.category || '', status: project?.status || 'pendente',
+    priority: project?.priority || 'normal', start_date: project?.start_date || '', deadline: project?.deadline || '', description: project?.description || ''
+  });
+  // Projeto novo: todas as etapas marcadas; desmarque as que este cliente não vai ter.
+  const [stages, setStages] = useState<string[]>(current ?? [...PROJECT_STAGES]);
+  const [extra, setExtra] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  const set = (key: keyof typeof values, value: string) => setValues(state => ({ ...state, [key]: value }));
+
+  // Ordem: as etapas padrão na sequência do processo, depois as próprias na ordem em que foram incluídas.
+  const custom = stages.filter(title => !PROJECT_STAGES.includes(title));
+  const all = [...PROJECT_STAGES, ...custom];
+  const toggle = (title: string) => setStages(list => {
+    const next = list.includes(title) ? list.filter(item => item !== title) : [...list, title];
+    return all.filter(item => next.includes(item));
+  });
+  const addStage = () => {
+    const title = extra.trim();
+    if (title && !all.some(item => item.toLowerCase() === title.toLowerCase())) setStages(list => [...list, title]);
+    setExtra('');
+  };
+
+  const clientOptions = lookups.clients.filter(client => client.status !== 'encerrado' || client.id === project?.client_id).map(client => ({ value: client.id, label: client.name }));
+  const categoryOptions = [...new Set([...categories, ...(project?.category ? [project.category] : [])])].map(value => ({ value, label: value }));
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError('');
+    if (!values.name.trim()) { setError('Informe o nome do projeto.'); return; }
+    if (values.deadline && values.start_date && values.deadline < values.start_date) { setError('A entrega precisa ser igual ou posterior ao início.'); return; }
+    setSaving(true);
+    try {
+      const row = {
+        name: values.name.trim(), client_id: values.client_id || null, category: values.category || null, status: values.status as Project['status'],
+        priority: values.priority as Project['priority'], start_date: values.start_date || null, deadline: values.deadline || null, description: values.description.trim() || null
+      };
+      let id = project?.id;
+      if (project) await api.update(project.id, row);
+      else id = (await api.insert(row)).id;
+      if (id) await syncStages(orgId, id, stages, deliverables);
+      notify(project ? 'Projeto atualizado' : 'Projeto cadastrado');
+      onClose();
+    } catch (failure) { setError((failure as Error).message); }
+    finally { setSaving(false); }
+  };
+
+  return (
+    <Dialog open drawer title={project ? 'Editar projeto' : 'Novo projeto'} onClose={onClose}
+      footer={<>{error && <p role="alert" className="mr-auto text-[var(--red)]">{error}</p>}<Button onClick={onClose}>Cancelar</Button><Button variant="primary" type="submit" form="project-form" loading={saving}>Salvar</Button></>}>
+      <form id="project-form" noValidate onSubmit={submit} className="grid gap-6">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <TextField label="Nome do projeto" required className="sm:col-span-2" value={values.name} onChange={event => set('name', event.target.value)} />
+          <SelectField label="Cliente" placeholder="Sem cliente" options={clientOptions} value={values.client_id} onChange={event => set('client_id', event.target.value)} />
+          <SelectField label="Categoria" placeholder="Sem categoria" options={categoryOptions} value={values.category} onChange={event => set('category', event.target.value)} />
+          <SelectField label="Status" options={WORK_STATUSES.map(value => ({ value, label: STATUS[value].label }))} value={values.status} onChange={event => set('status', event.target.value)} />
+          <SelectField label="Prioridade" options={options(PRIORITY)} value={values.priority} onChange={event => set('priority', event.target.value)} />
+          <TextField label="Início" type="date" value={values.start_date} onChange={event => set('start_date', event.target.value)} />
+          <TextField label="Entrega" type="date" value={values.deadline} onChange={event => set('deadline', event.target.value)} />
+        </div>
+
+        <fieldset className="grid gap-3">
+          <legend className="mb-1 font-display text-[17px] font-medium">Escopo</legend>
+          <p className="-mt-1 text-[13px] text-[var(--muted)] text-pretty">Marque as etapas que este projeto vai ter. Elas aparecem no projeto para acompanhar o que está pendente, em andamento ou concluído.</p>
+          <ol className="grid gap-2">
+            {all.map((title, index) => {
+              const on = stages.includes(title);
+              return (
+                <li key={title}>
+                  <label className={cn('flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition-colors', on ? 'border-[var(--brand)] bg-[color-mix(in_srgb,var(--brand)_8%,transparent)]' : 'border-[var(--line)] hover:border-[var(--line-strong)]')}>
+                    <input type="checkbox" className="size-4 shrink-0 accent-[var(--brand)]" checked={on} onChange={() => toggle(title)} />
+                    <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--surface-2)] text-[12px] font-bold tabular-nums text-[var(--muted)]">{index + 1}</span>
+                    <span className="font-medium">{title}</span>
+                    {on && <Check size={15} aria-hidden className="ml-auto text-[var(--accent)]" />}
+                  </label>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="flex max-w-md gap-2">
+            <input className="control" aria-label="Outra etapa" placeholder="Outra etapa (ex.: Sessão de fotos)" maxLength={160} value={extra} onChange={event => setExtra(event.target.value)}
+              onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addStage(); } }} />
+            <button type="button" className="btn btn-icon" aria-label="Adicionar etapa" title="Adicionar etapa" disabled={!extra.trim()} onClick={addStage}><Plus size={16} /></button>
+          </div>
+          {project && current && current.some(title => !stages.includes(title)) && (
+            <p className="text-[13px] text-[var(--warning)]">Etapas desmarcadas saem do projeto junto com o status delas.</p>
+          )}
+        </fieldset>
+
+        <TextArea label="Observações" rows={4} value={values.description} onChange={event => set('description', event.target.value)} placeholder="Detalhes combinados, links, restrições…" />
+      </form>
+    </Dialog>
+  );
+}

@@ -13,6 +13,7 @@ import { Avatar, Segmented } from '@/components/ui/Layout';
 import { parseMoney } from '@/utils/format';
 import { CONTRACT_STATUS_OPTIONS, PAYMENT_METHODS, projectCategory } from '@/features/clients/meta';
 import { ServicePicker } from '@/features/clients/ServiceTags';
+import { createDefaultStages } from '@/features/projects/stages';
 import type { Client, ClientContract } from '@/types';
 
 
@@ -92,13 +93,17 @@ export function ClientForm({ client, defaultCategory, onClose, onSaved }: { clie
         const { data: existing } = await supabase.from('projects').select('id').eq('organization_id', orgId).eq('client_id', id).limit(1);
         if (!(existing as unknown[] | null)?.length) {
           const service = row.services[0];
-          const { error: failure } = await supabase.from('projects').insert({
+          const { data: created, error: failure } = await supabase.from('projects').insert({
             organization_id: orgId, client_id: id, name: service ? `${row.name} · ${service}` : row.name,
             category: projectCategory(service), status: 'pendente', priority: 'normal', start_date: row.start_date,
-            description: 'Criado com o cadastro do cliente.'
-          });
+            description: null
+          }).select('id').single();
           if (failure) projectNote = ` (o projeto não foi criado: ${friendlyError(failure)})`;
-          else { emitChange('projects'); projectNote = ' e projeto criado em Projetos'; }
+          else {
+            emitChange('projects');
+            projectNote = ' e projeto criado em Projetos';
+            try { await createDefaultStages(orgId, (created as { id: string }).id); } catch { /* sem as etapas, o projeto continua; dá para definir no escopo */ }
+          }
         }
       }
       const filled = Object.entries(contract).some(([key, value]) => value && !['payment_method', 'contract_status'].includes(key));

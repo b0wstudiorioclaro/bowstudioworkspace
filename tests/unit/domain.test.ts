@@ -91,3 +91,10 @@ test('fechamento do mês: faturamento menos despesas, por competência', () => {
   assert.equal(txState({ status: 'pending', due_date: '2026-12-01' }, '2026-12-14'), 'overdue');
   assert.equal(txState({ status: 'paid', due_date: '2026-12-01' }, '2026-12-14'), 'paid');
 });
+
+test('com etapas no escopo, o progresso conta as etapas concluídas', () => {
+  const stage = (status: string) => ({ project_id: 'p', status }) as never;
+  const tasks = [task({ project_id: 'p', status: 'concluido' })];
+  assert.deepEqual(projectProgress({ id: 'p' }, tasks, [stage('concluido'), stage('em_andamento'), stage('pendente'), stage('pendente')]), { done: 1, total: 4, percent: 25 });
+  assert.deepEqual(projectProgress({ id: 'p' }, tasks, []), { done: 1, total: 1, percent: 100 });
+});
