@@ -43,7 +43,7 @@ export default function ClientsPage() {
     const found = clients.rows.filter(row => (!text || `${row.name} ${row.company || ''} ${row.services.join(' ')}`.toLowerCase().includes(text))
       && (!service || row.services.some(item => serviceMeta(item).label === service)));
     return {
-      todos: found,
+      todos: found.filter(row => row.status !== 'encerrado'),
       servico: found.filter(row => row.status !== 'encerrado' && row.category !== 'projeto'),
       projeto: found.filter(row => row.status !== 'encerrado' && row.category === 'projeto'),
       encerrados: found.filter(row => row.status === 'encerrado')
