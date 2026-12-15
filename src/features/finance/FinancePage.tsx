@@ -5,24 +5,21 @@ import { useToast } from '@/contexts/ToastContext';
 import { useRecords } from '@/hooks/useRecords';
 import { useLookups } from '@/hooks/useLookups';
 import { useConfirm } from '@/components/ui/Confirm';
-import { RecordForm } from '@/components/RecordForm';
 import { Button } from '@/components/ui/Button';
-import { Dialog } from '@/components/ui/Dialog';
-import { TextField } from '@/components/ui/Field';
 import { DataTable, emptyRows, type Column } from '@/components/ui/DataTable';
 import { ErrorBanner } from '@/components/ui/Feedback';
 import { Avatar, Kpi, PageHeader, Panel, Segmented } from '@/components/ui/Layout';
 import { Badge } from '@/components/ui/StatusBadge';
-import { competence, financeSummary, iso, monthRange, monthSeries, nextMonth, periodTotals, PRO_LABORE, today, txState, type TxState } from '@/utils/domain';
+import { competence, financeSummary, monthRange, monthSeries, nextMonth, periodTotals, today, txState, type TxState } from '@/utils/domain';
 import { cn, date, money } from '@/utils/format';
 import { downloadCsv } from '@/utils/csv';
-import { TX_STATE, TX_STATUS, TX_TONE, TX_TYPE, options } from '@/utils/labels';
+import { TX_STATE, TX_STATUS, TX_TONE, TX_TYPE } from '@/utils/labels';
 import type { Transaction, TransactionType } from '@/types';
 import { FinanceChart } from '@/features/finance/FinanceChart';
 import { PartnersPanel } from '@/features/finance/PartnersPanel';
 import { InvoiceDialog } from '@/features/finance/InvoiceDialog';
+import { ReceiveDialog, TransactionForm } from '@/features/finance/TransactionDialogs';
 
-const CATEGORIES = ['Serviço recorrente', 'Projeto', 'Ferramentas', 'Fixo', 'Operacional', 'Tráfego Pago', 'Impostos', PRO_LABORE, 'Rendimento bancário', 'Outro'];
 type Filter = 'todos' | 'receber' | 'pagar' | 'pagos' | 'vencidos';
 const STATE_ICON: Record<TxState, LucideIcon> = { pending: Hourglass, overdue: CircleAlert, paid: CircleCheck, cancelled: XCircle };
 const TYPE_ICON: Record<TransactionType, LucideIcon> = { income: ArrowUpRight, expense: ArrowDownRight, transfer_in: ArrowLeftRight, transfer_out: ArrowLeftRight };
@@ -42,7 +39,6 @@ export default function FinancePage() {
   const [clientFilter, setClientFilter] = useState('');
   const [editing, setEditing] = useState<Transaction | null | undefined>(undefined);
   const [paying, setPaying] = useState<Transaction | null>(null);
-  const [paidOn, setPaidOn] = useState(today());
   const [invoice, setInvoice] = useState<{ transaction?: Transaction | null } | null>(null);
   const { from: start, to: end } = monthRange(month);
   const following = nextMonth(month);
@@ -78,16 +74,6 @@ export default function FinancePage() {
   const signed = (row: Transaction) => (isIn(row) ? 1 : -1) * Number(row.amount);
   const net = rows.filter(row => row.status !== 'cancelled').reduce((sum, row) => sum + signed(row), 0);
 
-  const markPaid = async () => {
-    if (!paying) return;
-    const target = paying;
-    const previous = { status: target.status, payment_date: target.payment_date };
-    setPaying(null);
-    try {
-      await transactions.update(target.id, { status: 'paid', payment_date: paidOn });
-      notify(`${target.description} confirmado em ${date(paidOn)}`, { undo: () => transactions.update(target.id, previous) });
-    } catch (error) { notify((error as Error).message, { error: true }); }
-  };
 
   const columns: Array<Column<Transaction>> = [
     { key: 'description', label: 'Descrição', render: row => {
@@ -114,7 +100,7 @@ export default function FinancePage() {
     ...(can.finance ? [{ key: 'actions', label: 'Ações', className: 'w-px', render: (row: Transaction) => (
       <div className="flex justify-end gap-1">
         {row.type === 'income' && <Button variant="ghost" iconOnly label={`Gerar nota de cobrança de ${row.description}`} icon={<ReceiptText size={16} />} onClick={() => setInvoice({ transaction: row })} />}
-        {can.editFinance && row.status === 'pending' && <Button variant="ghost" iconOnly label={`Marcar ${row.description} como ${row.type === 'income' ? 'recebido' : 'pago'}`} icon={<CheckCircle2 size={16} />} onClick={() => { setPaidOn(today()); setPaying(row); }} />}
+        {can.editFinance && row.status === 'pending' && <Button variant="ghost" iconOnly label={`Marcar ${row.description} como ${row.type === 'income' ? 'recebido' : 'pago'}`} icon={<CheckCircle2 size={16} />} onClick={() => setPaying(row)} />}
         {can.editFinance && <Button variant="ghost" iconOnly label={`Editar ${row.description}`} icon={<Pencil size={16} />} onClick={() => setEditing(row)} />}
         {can.editFinance && <Button variant="ghost" iconOnly label={`Excluir ${row.description}`} icon={<Trash2 size={16} />} onClick={async () => { if (await confirm({ title: 'Excluir lançamento?', message: `“${row.description}” será excluído e os totais recalculados.` })) await transactions.remove(row.id).then(() => notify('Lançamento excluído'), error => notify(error.message, { error: true })); }} />}
       </div>
@@ -228,40 +214,9 @@ export default function FinancePage() {
         </div>
       </details>
 
-      <Dialog open={Boolean(paying)} title={paying?.type === 'income' ? 'Confirmar recebimento' : 'Confirmar pagamento'} onClose={() => setPaying(null)}
-        footer={<><Button onClick={() => setPaying(null)}>Cancelar</Button><Button variant="primary" onClick={markPaid}>Confirmar</Button></>}>
-        <p className="mb-4">{paying?.description} · {money(paying?.amount)}</p>
-        <TextField label="Data efetiva" type="date" value={paidOn} max={today()} onChange={event => setPaidOn(event.target.value)} />
-      </Dialog>
+      {paying && <ReceiveDialog key={paying.id} transaction={paying} api={transactions} onClose={() => setPaying(null)} />}
       {invoice && <InvoiceDialog transaction={invoice.transaction} onClose={() => setInvoice(null)} />}
-      {editing !== undefined && (
-        <RecordForm key={editing?.id || 'new'} open title={editing ? 'Editar lançamento' : 'Novo lançamento'} onClose={() => setEditing(undefined)} initial={editing || { type: 'income', status: 'pending', due_date: today() }}
-          fields={[
-            { name: 'description', label: 'Descrição', required: true, full: true },
-            { name: 'type', label: 'Tipo', type: 'select', required: true, options: options(TX_TYPE) },
-            { name: 'amount', label: 'Valor (R$)', type: 'money', required: true },
-            { name: 'category', label: 'Categoria', type: 'select', options: CATEGORIES.map(value => ({ value, label: value })) },
-            { name: 'status', label: 'Status', type: 'select', required: true, options: options(TX_STATUS) },
-            { name: 'due_date', label: 'Vencimento', type: 'date' }, { name: 'payment_date', label: 'Pago em', type: 'date' },
-            { name: 'client_id', label: 'Cliente', type: 'select', options: lookups.clientOptions },
-            { name: 'project_id', label: 'Projeto', type: 'select', options: lookups.projectOptions },
-            { name: 'partner_id', label: 'Sócio (pró-labore)', type: 'select', options: lookups.teamOptions },
-            { name: 'method', label: 'Meio de pagamento', type: 'select', options: ['Pix', 'Transferência bancária', 'Boleto', 'Cartão de crédito', 'Outro'].map(value => ({ value, label: value })) },
-            ...(editing ? [] : [{ name: 'repeat', label: 'Repetir por meses', type: 'number' as const, hint: 'Lançamentos recorrentes: 1 cria só este.' }])
-          ]}
-          onSubmit={async values => {
-            const { repeat, ...row } = values;
-            if (Number(row.amount) < 0) throw new Error('Informe um valor positivo; o tipo define se entra ou sai.');
-            if (row.status === 'paid' && !row.payment_date) row.payment_date = row.due_date || today();
-            if (editing) { await transactions.update(editing.id, row as Partial<Transaction>); notify('Lançamento atualizado'); return; }
-            const count = Math.min(Math.max(Number(repeat) || 1, 1), 24);
-            for (let index = 0; index < count; index++) {
-              const due = row.due_date ? (() => { const base = new Date(`${row.due_date}T12:00:00`); base.setMonth(base.getMonth() + index); return iso(base); })() : null;
-              await transactions.insert({ ...row, due_date: due, status: index ? 'pending' : row.status, payment_date: index ? null : row.payment_date, description: count > 1 ? `${row.description} (${index + 1}/${count})` : row.description } as Partial<Transaction>);
-            }
-            notify(count > 1 ? `${count} lançamentos criados` : 'Lançamento criado');
-          }} />
-      )}
+      {editing !== undefined && <TransactionForm editing={editing} api={transactions} onClose={() => setEditing(undefined)} />}
     </>
   );
 }

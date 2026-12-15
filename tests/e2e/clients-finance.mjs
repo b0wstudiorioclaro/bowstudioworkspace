@@ -95,6 +95,18 @@ await step('página do cliente: arquivos (link do Drive e envio) e nota de cobra
   await shot('03-nota');
   await dialog.getByRole('button', { name: 'Fechar' }).first().click();
   await page.getByText(/^Vence /).first().waitFor();
+  // Valor lançado errado: edita direto no cliente e volta ao valor certo.
+  await page.getByRole('button', { name: /^Editar Serviço recorrente/ }).click();
+  const tx = page.getByRole('dialog', { name: 'Editar lançamento' });
+  await tx.getByLabel(/^Valor \(R\$\)/).fill('4.600,00');
+  await tx.getByRole('button', { name: 'Salvar' }).click();
+  await tx.waitFor({ state: 'detached' });
+  await page.getByText('+ R$ 4.600,00').waitFor();
+  await page.getByRole('button', { name: /^Editar Serviço recorrente/ }).click();
+  await tx.getByLabel(/^Valor \(R\$\)/).fill('4.500,00');
+  await tx.getByRole('button', { name: 'Salvar' }).click();
+  await tx.waitFor({ state: 'detached' });
+  await page.getByText('+ R$ 4.500,00').waitFor();
 });
 
 await step('financeiro: faturamento − despesas do mês e logo ao lado da descrição', async () => {
@@ -148,6 +160,15 @@ await step('financeiro: faturamento − despesas do mês e logo ao lado da descr
   assert.equal(await page.locator('tr', { hasText: 'Projeto LP' }).count(), 0, 'filtro de cliente esconde os outros');
   await shot('03c-lancamentos-cliente');
   await cliente.selectOption('');
+  // Recebimento com valor diferente do lançado: corrige no próprio diálogo.
+  await page.getByRole('button', { name: /^Marcar Serviço recorrente .* como recebido/ }).click();
+  const recv = page.getByRole('dialog', { name: 'Confirmar recebimento' });
+  assert.equal(await recv.getByLabel('Valor recebido (R$)').inputValue(), '4.500,00');
+  await recv.getByLabel('Valor recebido (R$)').fill('4.450,00');
+  await shot('03d-recebimento');
+  await recv.getByRole('button', { name: 'Confirmar' }).click();
+  await page.getByText(/4\.450,00 recebido em/).waitFor();
+  await page.locator('tr', { hasText: 'Serviço recorrente' }).getByText('+ R$ 4.450,00').waitFor();
   await page.waitForTimeout(1500); // animação do gráfico
   await shot('04-financeiro');
 });
@@ -171,6 +192,15 @@ await step('projetos e social media por cliente', async () => {
   await page.getByRole('button', { name: /^Planejamento \(1\)/ }).waitFor();
   await page.getByText('Pizza da semana').waitFor();
   await shot('04-social-cliente');
+  // Quadro geral: colunas minimizáveis (ficam salvas no aparelho).
+  await nav('Quadro geral');
+  const pendente = page.getByRole('button', { name: /^Pendente/ }).first();
+  assert.equal(await pendente.getAttribute('aria-expanded'), 'true');
+  await pendente.click();
+  assert.equal(await pendente.getAttribute('aria-expanded'), 'false');
+  await page.getByRole('button', { name: 'Minimizar colunas' }).click();
+  await page.getByRole('button', { name: 'Expandir colunas' }).click();
+  assert.equal(await pendente.getAttribute('aria-expanded'), 'true');
 });
 
 await step('calendário: clicar abre a demanda e arrastar muda o prazo', async () => {

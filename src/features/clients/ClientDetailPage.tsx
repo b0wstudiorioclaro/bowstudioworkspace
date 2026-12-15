@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowUpRight, CalendarClock, CircleAlert, CircleCheck, ExternalLink, FileText, FolderKanban, Hourglass, ListTodo, Mail, MessageCircle, Pencil, ReceiptText, Trash2, XCircle, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, CalendarClock, CheckCircle2, Plus, CircleAlert, CircleCheck, ExternalLink, FileText, FolderKanban, Hourglass, ListTodo, Mail, MessageCircle, Pencil, ReceiptText, Trash2, XCircle, type LucideIcon } from 'lucide-react';
 import { friendlyError, supabase } from '@/lib/supabase';
 import { emitChange, useRecords } from '@/hooks/useRecords';
 import { useCurrentOrg } from '@/contexts/OrgContext';
@@ -19,6 +19,7 @@ import { ClientFiles } from '@/features/clients/ClientFiles';
 import { useContracts } from '@/features/clients/useContracts';
 import { CLIENT_STATUS, CLIENT_TYPE, CONTRACT_STATUS_OPTIONS, whatsapp } from '@/features/clients/meta';
 import { InvoiceDialog } from '@/features/finance/InvoiceDialog';
+import { ReceiveDialog, TransactionForm } from '@/features/finance/TransactionDialogs';
 import { ServiceTags } from '@/features/clients/ServiceTags';
 
 type Section = 'geral' | 'cadastro' | 'financeiro' | 'arquivos' | 'historico';
@@ -43,6 +44,8 @@ export default function ClientDetailPage() {
   const [section, setSection] = useState<Section>('geral');
   const [editing, setEditing] = useState(false);
   const [invoice, setInvoice] = useState<{ transaction?: Transaction | null } | null>(null);
+  const [editingTx, setEditingTx] = useState<Transaction | null | undefined>(undefined);
+  const [receiving, setReceiving] = useState<Transaction | null>(null);
   const client = clients.rows[0];
   const contract = contracts[id];
 
@@ -179,7 +182,7 @@ export default function ClientDetailPage() {
       )}
 
       {section === 'financeiro' && can.finance && (
-        <Panel title="Lançamentos do cliente" actions={<Button variant="primary" icon={<ReceiptText size={16} />} onClick={() => setInvoice({})}>Gerar nota de cobrança</Button>}>
+        <Panel title="Lançamentos do cliente" actions={<span className="flex flex-wrap gap-2">{can.editFinance && <Button icon={<Plus size={16} />} onClick={() => setEditingTx(null)}>Novo lançamento</Button>}<Button variant="primary" icon={<ReceiptText size={16} />} onClick={() => setInvoice({})}>Gerar nota de cobrança</Button></span>}>
           {transactions.error && <ErrorBanner message={transactions.error} onRetry={transactions.reload} />}
           {transactions.loading ? <Skeleton rows={4} /> : transactions.rows.length ? (
             <ul className="grid">{transactions.rows.map(item => {
@@ -191,13 +194,20 @@ export default function ClientDetailPage() {
                   <span className="min-w-0 flex-1"><strong className="block">{item.description}</strong><small className="text-[var(--muted)]">Vence {date(item.due_date)}{item.invoice_ref && ` · Nota ${item.invoice_ref}`}</small></span>
                   <Badge tone={TX_STATE[state].tone}><Icon size={13} aria-hidden />{state === 'paid' && incoming ? 'Recebido' : TX_STATE[state].label}</Badge>
                   <strong className={cn('w-32 text-right tabular-nums', item.status === 'cancelled' ? 'text-[var(--muted)] line-through' : incoming ? 'text-[var(--income)]' : 'text-[var(--expense)]')}>{incoming ? '+ ' : '− '}{money(Number(item.amount))}</strong>
-                  {item.type === 'income' && <Button variant="ghost" iconOnly label={`Gerar nota de ${item.description}`} icon={<ReceiptText size={16} />} onClick={() => setInvoice({ transaction: item })} />}
+                  <span className="flex gap-1">
+                    {item.type === 'income' && <Button variant="ghost" iconOnly label={`Gerar nota de ${item.description}`} icon={<ReceiptText size={16} />} onClick={() => setInvoice({ transaction: item })} />}
+                    {can.editFinance && item.status === 'pending' && <Button variant="ghost" iconOnly label={`Marcar ${item.description} como ${incoming ? 'recebido' : 'pago'}`} icon={<CheckCircle2 size={16} />} onClick={() => setReceiving(item)} />}
+                    {can.editFinance && <Button variant="ghost" iconOnly label={`Editar ${item.description}`} icon={<Pencil size={16} />} onClick={() => setEditingTx(item)} />}
+                  </span>
                 </li>
               );
             })}</ul>
           ) : <EmptyState icon={ReceiptText} title="Nenhum lançamento vinculado" text="Gere uma nota de cobrança para lançar a primeira conta a receber." />}
         </Panel>
       )}
+
+      {editingTx !== undefined && <TransactionForm editing={editingTx} preset={{ client_id: client.id, category: client.category === 'projeto' ? 'Projeto' : 'Serviço recorrente' }} api={transactions} onClose={() => setEditingTx(undefined)} />}
+      {receiving && <ReceiveDialog key={receiving.id} transaction={receiving} api={transactions} onClose={() => setReceiving(null)} />}
 
       {section === 'arquivos' && <ClientFiles clientId={client.id} clientName={client.name} />}
 
