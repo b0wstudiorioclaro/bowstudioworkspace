@@ -5,7 +5,7 @@ import type { Option } from '@/components/ui/Field';
 
 /** Clientes, projetos e equipe para seletores e para mostrar nomes nas listas. */
 export function useLookups() {
-  const clients = useRecords<Client>('clients', { select: 'id, name, status, category, logo_url, organization_id, created_at, archived_at', order: { column: 'name', ascending: true } });
+  const clients = useRecords<Client>('clients', { select: 'id, name, status, category, services, logo_url, organization_id, created_at, archived_at', order: { column: 'name', ascending: true } });
   const projects = useRecords<Project>('projects', { select: 'id, name, client_id, status, deadline, start_date, organization_id, created_at, archived_at', order: { column: 'name', ascending: true } });
   const team = useRecords<TeamMember>('team_members', { select: 'id, name, user_id, organization_id, created_at, archived_at', order: { column: 'name', ascending: true } });
   return useMemo(() => {

@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/Button';
 import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { Avatar, Segmented } from '@/components/ui/Layout';
 import { parseMoney } from '@/utils/format';
-import { CONTRACT_STATUS_OPTIONS, PAYMENT_METHODS } from '@/features/clients/meta';
+import { CONTRACT_STATUS_OPTIONS, PAYMENT_METHODS, projectCategory } from '@/features/clients/meta';
 import { ServicePicker } from '@/features/clients/ServiceTags';
 import type { Client, ClientContract } from '@/types';
 
@@ -86,6 +86,21 @@ export function ClientForm({ client, defaultCategory, onClose, onSaved }: { clie
         id = (data as { id: string }).id;
       }
       emitChange('clients');
+      // Cliente de projeto já entra em Projetos: ao cadastrar (ou virar projeto), cria o projeto vinculado se ainda não houver.
+      let projectNote = '';
+      if (values.category === 'projeto' && client?.category !== 'projeto' && id && can.edit('demandas')) {
+        const { data: existing } = await supabase.from('projects').select('id').eq('organization_id', orgId).eq('client_id', id).limit(1);
+        if (!(existing as unknown[] | null)?.length) {
+          const service = row.services[0];
+          const { error: failure } = await supabase.from('projects').insert({
+            organization_id: orgId, client_id: id, name: service ? `${row.name} · ${service}` : row.name,
+            category: projectCategory(service), status: 'pendente', priority: 'normal', start_date: row.start_date,
+            description: 'Criado com o cadastro do cliente.'
+          });
+          if (failure) projectNote = ` (o projeto não foi criado: ${friendlyError(failure)})`;
+          else { emitChange('projects'); projectNote = ' e projeto criado em Projetos'; }
+        }
+      }
       const filled = Object.entries(contract).some(([key, value]) => value && !['payment_method', 'contract_status'].includes(key));
       if (can.editFinance && id && (filled || hadContract)) {
         const { error: failure } = await supabase.from('client_contracts').upsert({
@@ -95,7 +110,7 @@ export function ClientForm({ client, defaultCategory, onClose, onSaved }: { clie
         if (failure) throw new Error(`Cliente salvo, mas o financeiro não: ${friendlyError(failure)}`);
         emitChange('client_contracts');
       }
-      notify(client ? 'Cliente atualizado' : 'Cliente cadastrado');
+      notify(`${client ? 'Cliente atualizado' : 'Cliente cadastrado'}${projectNote}`);
       onSaved?.(id!);
       onClose();
     } catch (failure) { setError((failure as Error).message); }

@@ -39,6 +39,7 @@ export default function FinancePage() {
   const [filter, setFilter] = useState<Filter>('todos');
   // Período da lista de lançamentos: null acompanha o mês da página; 'all' mostra todos os meses.
   const [listMonth, setListMonth] = useState<string | null>(null);
+  const [clientFilter, setClientFilter] = useState('');
   const [editing, setEditing] = useState<Transaction | null | undefined>(undefined);
   const [paying, setPaying] = useState<Transaction | null>(null);
   const [paidOn, setPaidOn] = useState(today());
@@ -55,6 +56,7 @@ export default function FinancePage() {
   const period = listMonth || month;
   const periodMonths = useMemo(() => [...new Set([month, ...transactions.rows.map(row => competence(row).slice(0, 7)).filter(Boolean)])].sort().reverse(), [transactions.rows, month]);
   const rows = useMemo(() => { const range = period === 'all' ? null : monthRange(period); return transactions.rows.filter(row => {
+    if (clientFilter && row.client_id !== clientFilter) return false;
     const inMonth = !range || (() => { const day = competence(row); return day >= range.from && day <= range.to; })();
     if (filter === 'vencidos') return txState(row) === 'overdue';
     if (!inMonth) return false;
@@ -62,7 +64,16 @@ export default function FinancePage() {
     if (filter === 'pagar') return row.status === 'pending' && row.type === 'expense';
     if (filter === 'pagos') return row.status === 'paid';
     return true;
-  }).sort((a, b) => competence(a).localeCompare(competence(b))); }, [transactions.rows, filter, period]);
+  }).sort((a, b) => competence(a).localeCompare(competence(b))); }, [transactions.rows, filter, period, clientFilter]);
+  // Clientes com lançamentos, para ver cliente por cliente quem já pagou e quem falta pagar.
+  const financeClients = useMemo(() => { const ids = new Set(transactions.rows.map(row => row.client_id).filter(Boolean)); return lookups.clients.filter(client => ids.has(client.id)); }, [transactions.rows, lookups.clients]);
+  const clientSummary = useMemo(() => {
+    if (!clientFilter) return null;
+    const range = period === 'all' ? null : monthRange(period);
+    const mine = transactions.rows.filter(row => row.client_id === clientFilter && row.type === 'income' && row.status !== 'cancelled' && (!range || (competence(row) >= range.from && competence(row) <= range.to)));
+    const sum = (list: Transaction[]) => list.reduce((total, row) => total + Number(row.amount), 0);
+    return { paid: sum(mine.filter(row => row.status === 'paid')), open: sum(mine.filter(row => txState(row) === 'pending')), overdue: sum(mine.filter(row => txState(row) === 'overdue')) };
+  }, [transactions.rows, clientFilter, period]);
   const overdueCount = useMemo(() => transactions.rows.filter(row => txState(row) === 'overdue').length, [transactions.rows]);
   const signed = (row: Transaction) => (isIn(row) ? 1 : -1) * Number(row.amount);
   const net = rows.filter(row => row.status !== 'cancelled').reduce((sum, row) => sum + signed(row), 0);
@@ -171,6 +182,20 @@ export default function FinancePage() {
         <FinanceChart data={series} title={`Movimentação semanal de ${monthName(month, true)}`} />
       </Panel>
       <Panel title="Lançamentos">
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <label className="sr-only" htmlFor="lancamentos-cliente">Cliente dos lançamentos</label>
+          <select id="lancamentos-cliente" className="control !w-auto min-w-[min(100%,240px)]" value={clientFilter} onChange={event => setClientFilter(event.target.value)}>
+            <option value="">Todos os clientes</option>
+            {financeClients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}
+          </select>
+          {clientSummary && (
+            <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] tabular-nums" aria-live="polite">
+              <span className="flex items-center gap-1.5"><CircleCheck size={14} className="text-[var(--income)]" aria-hidden />Pagou <strong className="text-[var(--income)]">{money(clientSummary.paid)}</strong></span>
+              <span className="flex items-center gap-1.5"><Hourglass size={14} className="text-[var(--warning)]" aria-hidden />Falta pagar <strong className="text-[var(--warning)]">{money(clientSummary.open)}</strong></span>
+              {clientSummary.overdue > 0 && <span className="flex items-center gap-1.5"><CircleAlert size={14} className="text-[var(--expense)]" aria-hidden />Vencido <strong className="text-[var(--expense)]">{money(clientSummary.overdue)}</strong></span>}
+            </p>
+          )}
+        </div>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <Segmented label="Filtro" value={filter} onChange={setFilter} options={[
             { value: 'todos', label: 'Todos' }, { value: 'receber', label: 'A receber' }, { value: 'pagar', label: 'A pagar' }, { value: 'pagos', label: 'Pagos' },

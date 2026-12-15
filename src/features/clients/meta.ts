@@ -39,3 +39,11 @@ export function serviceMeta(name: string) {
   const label = alias[value] || name;
   return SERVICES.find(item => norm(item.label) === norm(label)) || { label: name, tone: 'neutral', icon: Target };
 }
+
+/** Categoria do projeto criado junto com um cliente de projeto, a partir do primeiro serviço contratado. */
+export function projectCategory(service: string | undefined) {
+  if (!service) return null;
+  const label = serviceMeta(service).label;
+  const map: Record<string, string> = { Website: 'Website institucional', 'Social media': 'Social media', 'Tráfego pago': 'Tráfego pago', 'Identidade visual': 'Identidade visual', 'Landing page': 'Landing page', Branding: 'Branding', 'Produção audiovisual': 'Produção audiovisual' };
+  return map[label] || 'Outro';
+}

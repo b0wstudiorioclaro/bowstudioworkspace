@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Pencil, Plus } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -7,7 +8,8 @@ import { useTasks } from '@/features/tasks/useTasks';
 import { RecordForm } from '@/components/RecordForm';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorBanner, Skeleton } from '@/components/ui/Feedback';
-import { PageHeader, Panel, Segmented } from '@/components/ui/Layout';
+import { Avatar, PageHeader, Panel, Segmented } from '@/components/ui/Layout';
+import { serviceMeta } from '@/features/clients/meta';
 import { Badge, StatusBadge } from '@/components/ui/StatusBadge';
 import { displayStatus } from '@/utils/domain';
 import { dateTime } from '@/utils/format';
@@ -24,9 +26,22 @@ export default function SocialPage() {
   const tasks = useTasks();
   const [stage, setStage] = useState('todas');
   const [editing, setEditing] = useState<Task | null | undefined>(undefined);
-  const contents = useMemo(() => tasks.rows.filter(task => task.editorial || task.category === 'Social Media')
+  // Cliente escolhido fica no endereço (?cliente=ID) para dar para abrir direto ou compartilhar.
+  const [params, setParams] = useSearchParams();
+  const clientId = params.get('cliente') || '';
+  const chooseClient = (id: string) => setParams(current => { const next = new URLSearchParams(current); if (id) next.set('cliente', id); else next.delete('cliente'); return next; }, { replace: true });
+  const social = useMemo(() => tasks.rows.filter(task => task.editorial || task.category === 'Social Media'), [tasks.rows]);
+  // Clientes do seletor: ativos que contratam social media ou que já têm conteúdo, mais o escolhido.
+  const socialClients = useMemo(() => lookups.clients.filter(client => client.id === clientId
+    || social.some(task => task.client_id === client.id)
+    || (client.status === 'ativo' && (client.services || []).some(item => serviceMeta(item).label === 'Social media'))), [lookups.clients, social, clientId]);
+  const ofClient = useMemo(() => social.filter(task => !clientId || task.client_id === clientId), [social, clientId]);
+  const stageOf = (task: Task) => task.editorial?.stage || 'Planejamento';
+  const count = (value: string) => ofClient.filter(task => value === 'todas' || stageOf(task) === value).length;
+  const selected = clientId ? lookups.client(clientId) : null;
+  const contents = useMemo(() => ofClient
     .filter(task => stage === 'todas' || (task.editorial?.stage || 'Planejamento') === stage)
-    .sort((a, b) => (a.editorial?.scheduled_at || a.deadline || '9999').localeCompare(b.editorial?.scheduled_at || b.deadline || '9999')), [tasks.rows, stage]);
+    .sort((a, b) => (a.editorial?.scheduled_at || a.deadline || '9999').localeCompare(b.editorial?.scheduled_at || b.deadline || '9999')), [ofClient, stage]);
 
   const publish = async (task: Task) => {
     try {
@@ -40,8 +55,23 @@ export default function SocialPage() {
       <PageHeader title="Social Media" description="Planejamento editorial por etapa, com prévia da legenda e data de publicação."
         actions={(can.edit('social') && can.manage) && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Planejar conteúdo</Button>} />
       {tasks.error && <div className="mb-4"><ErrorBanner message={tasks.error} onRetry={tasks.reload} /></div>}
-      <div className="mb-4 overflow-x-auto"><Segmented label="Etapa" value={stage} onChange={setStage} options={[{ value: 'todas', label: 'Todas' }, ...STAGES.map(value => ({ value, label: value }))]} /></div>
-      {tasks.loading ? <Skeleton rows={5} /> : !contents.length ? <Panel><EmptyState title="Nenhum conteúdo nesta etapa" text="Planeje um conteúdo para começar o calendário editorial." /></Panel> : (
+      <div className="mb-4 grid gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <label className="sr-only" htmlFor="social-cliente">Cliente</label>
+          <select id="social-cliente" className="control !w-auto min-w-[min(100%,260px)]" value={clientId} onChange={event => chooseClient(event.target.value)}>
+            <option value="">Todos os clientes</option>
+            {socialClients.map(client => <option key={client.id} value={client.id}>{client.name}</option>)}
+          </select>
+          {selected && (
+            <span className="flex min-w-0 items-center gap-2.5">
+              <Avatar square name={selected.name} src={selected.logo_url} size={36} />
+              <span className="min-w-0"><strong className="block truncate font-display text-[17px] font-medium">{selected.name}</strong><small className="text-[12px] text-[var(--muted)]">{count('todas')} {count('todas') === 1 ? 'conteúdo' : 'conteúdos'} · {ofClient.filter(task => task.editorial?.published_at).length} publicado(s)</small></span>
+            </span>
+          )}
+        </div>
+        <div className="overflow-x-auto"><Segmented label="Etapa" value={stage} onChange={setStage} options={[{ value: 'todas', label: `Todas (${count('todas')})` }, ...STAGES.map(value => ({ value, label: `${value} (${count(value)})` }))]} /></div>
+      </div>
+      {tasks.loading ? <Skeleton rows={5} /> : !contents.length ? <Panel><EmptyState title={selected ? `Nenhum conteúdo de ${selected.name} nesta etapa` : 'Nenhum conteúdo nesta etapa'} text="Planeje um conteúdo para começar o calendário editorial." /></Panel> : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {contents.map(task => (
             <Panel key={task.id}>
@@ -64,10 +94,10 @@ export default function SocialPage() {
       )}
       {editing !== undefined && (
         <RecordForm key={editing?.id || 'new'} open title={editing ? 'Editar conteúdo' : 'Planejar conteúdo'} onClose={() => setEditing(undefined)}
-          initial={editing ? { title: editing.title, client_id: editing.client_id, assigned_to: editing.assigned_to, deadline: editing.deadline, type: editing.editorial?.type, stage: editing.editorial?.stage, scheduled_at: editing.editorial?.scheduled_at?.slice(0, 16), copy: editing.editorial?.copy } : { type: 'Feed', stage: 'Planejamento' }}
+          initial={editing ? { title: editing.title, client_id: editing.client_id, assigned_to: editing.assigned_to, deadline: editing.deadline, type: editing.editorial?.type, stage: editing.editorial?.stage, scheduled_at: editing.editorial?.scheduled_at?.slice(0, 16), copy: editing.editorial?.copy } : { type: 'Feed', stage: 'Planejamento', client_id: clientId || null }}
           fields={[
             { name: 'title', label: 'Pauta', required: true, full: true },
-            { name: 'client_id', label: 'Cliente', type: 'select', options: lookups.clientOptions },
+            { name: 'client_id', label: 'Cliente', type: 'select', options: lookups.clients.filter(client => client.status === 'ativo' || client.id === editing?.client_id || client.id === clientId).map(client => ({ value: client.id, label: client.name })) },
             { name: 'assigned_to', label: 'Responsável', type: 'select', options: lookups.teamOptions },
             { name: 'type', label: 'Formato', type: 'select', required: true, options: FORMATS.map(value => ({ value, label: value })) },
             { name: 'stage', label: 'Etapa', type: 'select', required: true, options: STAGES.map(value => ({ value, label: value })) },

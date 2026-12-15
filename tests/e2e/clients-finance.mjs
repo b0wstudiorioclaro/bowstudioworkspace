@@ -59,6 +59,7 @@ await step('cadastro do cliente com logo e financeiro; recorrente × projeto sep
   await page.getByRole('dialog').getByRole('button', { name: 'Salvar' }).click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   await page.getByRole('link', { name: 'Casa Vértice', exact: true }).waitFor();
+  await page.getByText('Cliente cadastrado e projeto criado em Projetos').waitFor();
   assert.equal(await page.getByRole('link', { name: 'Flash Pizzaria', exact: true }).count(), 0, 'recorrente não aparece em projetos');
   await page.getByRole('button', { name: /Recorrentes/ }).click();
   await page.getByText('Tráfego pago').first().waitFor();
@@ -140,8 +141,34 @@ await step('financeiro: faturamento − despesas do mês e logo ao lado da descr
   await periodo.selectOption('all');
   await page.locator('tr', { hasText: 'Projeto LP' }).first().waitFor();
   await periodo.selectOption(day(1).slice(0, 7));
+  // Cliente por cliente: só os lançamentos dele e quanto pagou / falta pagar.
+  const cliente = page.getByLabel('Cliente dos lançamentos');
+  await cliente.selectOption({ label: 'Flash Pizzaria' });
+  await page.getByText('Falta pagar R$ 4.500,00').waitFor();
+  assert.equal(await page.locator('tr', { hasText: 'Projeto LP' }).count(), 0, 'filtro de cliente esconde os outros');
+  await shot('03c-lancamentos-cliente');
+  await cliente.selectOption('');
   await page.waitForTimeout(1500); // animação do gráfico
   await shot('04-financeiro');
+});
+
+await step('projetos e social media por cliente', async () => {
+  await nav('Projetos');
+  await page.getByText('Casa Vértice').first().waitFor();
+  await nav('Social Media');
+  const cliente = page.getByLabel('Cliente', { exact: true });
+  await cliente.selectOption({ label: 'Flash Pizzaria' });
+  await page.getByText(/0 conteúdos/).waitFor();
+  await page.getByRole('button', { name: /^Planejamento \(0\)/ }).waitFor();
+  await page.getByRole('button', { name: 'Planejar conteúdo' }).click();
+  const dialog = page.getByRole('dialog');
+  assert.equal(await dialog.getByLabel('Cliente').evaluate(el => el.selectedOptions[0]?.textContent), 'Flash Pizzaria', 'novo conteúdo já vem com o cliente escolhido');
+  await dialog.getByLabel('Pauta *').fill('Pizza da semana');
+  await dialog.getByRole('button', { name: 'Salvar' }).click();
+  await dialog.waitFor({ state: 'detached' });
+  await page.getByRole('button', { name: /^Planejamento \(1\)/ }).waitFor();
+  await page.getByText('Pizza da semana').waitFor();
+  await shot('04-social-cliente');
 });
 
 await step('calendário: clicar abre a demanda e arrastar muda o prazo', async () => {
@@ -187,19 +214,6 @@ for (const width of [360, 390]) {
     await page.getByRole('button', { name: 'Abrir navegação' }).click();
     await page.getByRole('link', { name: 'Financeiro', exact: true }).click();
     await page.getByRole('heading', { name: 'Pró-labore dos sócios' }).waitFor();
-  // Sócio clicável: abre o detalhe do pró-labore.
-  await page.getByRole('button', { name: /Ver o pró-labore de Admin/ }).click();
-  const partner = page.getByRole('dialog');
-  await partner.getByText('Pró-labore Admin').waitFor();
-  await partner.getByText('Falta pagar').first().waitFor();
-  await shot('03b-socio-detalhe');
-  await partner.getByRole('button', { name: 'Fechar' }).first().click();
-  await partner.waitFor({ state: 'detached' });
-  // Lançamentos por mês: o mês seguinte não tem nada; todos os meses volta a mostrar.
-  const periodo = page.getByLabel('Período dos lançamentos');
-  await periodo.selectOption('all');
-  await page.locator('tr', { hasText: 'Projeto LP' }).first().waitFor();
-  await periodo.selectOption(day(1).slice(0, 7));
     const overflow = await page.evaluate(() => [...document.querySelectorAll('.panel strong')].filter(el => {
       const box = el.closest('.panel').getBoundingClientRect(), own = el.getBoundingClientRect();
       return own.right > box.right + 1 || el.scrollWidth > el.clientWidth + 1;
