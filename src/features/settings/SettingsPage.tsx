@@ -2,21 +2,20 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { friendlyError, supabase } from '@/lib/supabase';
 import { useCurrentOrg, useOrg } from '@/contexts/OrgContext';
-import { useTheme, type ThemePreference } from '@/contexts/ThemeContext';
 import { useToast } from '@/contexts/ToastContext';
 import { Button } from '@/components/ui/Button';
 import { TextArea, TextField } from '@/components/ui/Field';
-import { PageHeader, Panel, Segmented } from '@/components/ui/Layout';
+import { PageHeader, Panel } from '@/components/ui/Layout';
 import { cn } from '@/utils/format';
 import { MembersSection } from '@/features/settings/MembersSection';
 import { BackupSection } from '@/features/settings/BackupSection';
+import { AppearanceSection } from '@/features/settings/AppearanceSection';
 
 type SectionId = 'organizacao' | 'aparencia' | 'acessos' | 'financeiro' | 'backup' | 'privacidade';
 
 export default function SettingsPage() {
   const { can, membership, orgId } = useCurrentOrg();
   const { reload } = useOrg();
-  const { preference, setPreference } = useTheme();
   const notify = useToast();
   const sections = ([['organizacao', 'Organização', can.owner], ['aparencia', 'Aparência', true], ['acessos', 'Equipe e acessos', can.manageMembers], ['financeiro', 'Financeiro', can.finance], ['backup', 'Backup e migração', can.staff], ['privacidade', 'Privacidade', true]] as Array<[SectionId, string, boolean]>).filter(([, , show]) => show);
   const [params] = useSearchParams();
@@ -50,7 +49,7 @@ export default function SettingsPage() {
         </nav>
         <Panel title={sections.find(([id]) => id === active)?.[1]}>
           {active === 'organizacao' && <form onSubmit={saveOrg} className="grid max-w-md gap-4"><TextField label="Nome da organização" required value={orgName} onChange={event => setOrgName(event.target.value)} /><Button variant="primary" type="submit" className="justify-self-start">Salvar</Button></form>}
-          {active === 'aparencia' && <div className="grid gap-2"><span className="text-[13px] font-bold text-[var(--muted)]">Tema</span><Segmented<ThemePreference> label="Tema" value={preference} onChange={setPreference} options={[{ value: 'system', label: 'Sistema' }, { value: 'light', label: 'Claro' }, { value: 'dark', label: 'Escuro' }]} /><small className="text-[var(--muted)]">A preferência fica salva neste navegador.</small></div>}
+          {active === 'aparencia' && <AppearanceSection />}
           {active === 'acessos' && <MembersSection />}
           {active === 'financeiro' && <form onSubmit={saveFinance} className="grid max-w-xl gap-4">
             <TextField label="Chave Pix ou dados bancários" value={financeSettings.pix_key} onChange={event => setFinanceSettings({ ...financeSettings, pix_key: event.target.value })} />

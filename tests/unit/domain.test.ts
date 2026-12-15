@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contractState, displayStatus, financeSummary, isOverdue, partnerDraws, projectProgress } from '../../src/utils/domain.ts';
+import { contractState, displayStatus, financeSummary, isOverdue, nextMonth, partnerDraws, periodTotals, projectProgress, txState } from '../../src/utils/domain.ts';
 
 const now = new Date('2026-12-08T15:00:00');
 const task = (extra: Record<string, unknown>) => ({ deadline: null, deadline_time: null, status: 'a_fazer', archived_at: null, ...extra }) as never;
@@ -64,4 +64,30 @@ test('situação do contrato vem do status e da vigência', () => {
   assert.equal(contractState({ contract_status: 'assinado', expires_at: '2027-01-05' }, '2026-12-12'), 'vencendo');
   assert.equal(contractState({ contract_status: 'assinado', expires_at: '2027-06-01' }, '2026-12-12'), 'assinado');
   assert.equal(contractState({ contract_status: 'enviado', expires_at: '2020-01-01' }, '2026-12-12'), 'enviado');
+});
+
+test('fechamento do mês: faturamento menos despesas, por competência', () => {
+  const row = (extra: Record<string, unknown>) => ({ type: 'income', status: 'pending', amount: 0, due_date: null, payment_date: null, created_at: '2026-12-01T00:00:00Z', ...extra }) as never;
+  const rows = [
+    row({ amount: 3000, status: 'paid', due_date: '2026-12-05', payment_date: '2026-12-06' }),
+    row({ amount: 1500, due_date: '2026-12-20' }),
+    row({ amount: 999, status: 'cancelled', due_date: '2026-12-20' }),
+    row({ amount: 700, type: 'expense', status: 'paid', due_date: '2026-12-10', payment_date: '2026-12-10' }),
+    row({ amount: 300.1, type: 'expense', due_date: '2026-12-28' }),
+    row({ amount: 400, due_date: '2026-11-15' }),
+    row({ amount: 50, type: 'transfer_in', status: 'paid', due_date: '2026-12-02' }),
+    row({ amount: 2000, due_date: '2027-01-10' })
+  ];
+  const month = periodTotals(rows, '2026-12-01', '2026-12-31', '2026-12-14');
+  assert.equal(month.income, 4500);
+  assert.equal(month.incomeReceived, 3000);
+  assert.equal(month.incomePending, 1500);
+  assert.equal(month.expense, 1000.1);
+  assert.equal(month.result, 3499.9);
+  assert.equal(month.lateIncome, 400);
+  assert.equal(month.lateIncomeCount, 1);
+  assert.equal(periodTotals(rows).income, 6900);
+  assert.equal(nextMonth('2026-12'), '2027-01');
+  assert.equal(txState({ status: 'pending', due_date: '2026-12-01' }, '2026-12-14'), 'overdue');
+  assert.equal(txState({ status: 'paid', due_date: '2026-12-01' }, '2026-12-14'), 'paid');
 });

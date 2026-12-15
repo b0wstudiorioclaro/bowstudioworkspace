@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Check, Copy, FolderPlus, ListPlus, RotateCcw, Send, Trash2, XCircle } from 'lucide-react';
 import { friendlyError, supabase } from '@/lib/supabase';
+import { emitChange } from '@/hooks/useRecords';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -73,6 +74,7 @@ export default function BriefingDetailPage() {
     await run('tasks', async () => {
       const { error: failure } = await supabase.from('tasks').insert(plan.map(([title, category, days]) => ({ organization_id: orgId, title, category, client_id: briefing.client_id, project_id: briefing.project_id, briefing_id: briefing.id, deadline: shiftDay(today(), days), created_by: user?.id, description: `Criada a partir do briefing “${briefing.title}”.` })));
       if (failure) throw failure;
+      emitChange('tasks');
     }, `${plan.length} demandas criadas`);
   };
 

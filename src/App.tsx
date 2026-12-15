@@ -22,6 +22,7 @@ const DashboardPage = lazy(() => import('@/features/dashboard/DashboardPage'));
 const BoardPage = lazy(() => import('@/features/tasks/BoardPage'));
 const TasksPage = lazy(() => import('@/features/tasks/TasksPage'));
 const ClientsPage = lazy(() => import('@/features/clients/ClientsPage'));
+const ClientDetailPage = lazy(() => import('@/features/clients/ClientDetailPage'));
 const ProjectsPage = lazy(() => import('@/features/projects/ProjectsPage'));
 const BriefingsPage = lazy(() => import('@/features/briefings/BriefingsPage'));
 const BriefingDetailPage = lazy(() => import('@/features/briefings/BriefingDetailPage'));
@@ -88,6 +89,7 @@ function AppRoutes() {
           <Route path="quadro" element={<Allow when={routeRule('/quadro')}><BoardPage /></Allow>} />
           <Route path="demandas" element={<TasksPage />} />
           <Route path="clientes" element={<Allow when={routeRule('/clientes')}><ClientsPage /></Allow>} />
+          <Route path="clientes/:id" element={<Allow when={routeRule('/clientes')}><ClientDetailPage /></Allow>} />
           <Route path="projetos" element={<Allow when={routeRule('/projetos')}><ProjectsPage /></Allow>} />
           <Route path="briefings" element={<Allow when={routeRule('/briefings')}><BriefingsPage /></Allow>} />
           <Route path="briefings/:id" element={<Allow when={routeRule('/briefings')}><BriefingDetailPage /></Allow>} />

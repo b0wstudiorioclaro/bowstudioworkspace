@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
+import { parseMoney } from '@/utils/format';
 import { Checkbox, SelectField, TextArea, TextField, type Option } from '@/components/ui/Field';
 
 export interface FieldSpec {
@@ -32,15 +33,16 @@ export function fromValues(values: Values, fields: FieldSpec[]) {
     const value = values[field.name];
     if (field.type === 'checkbox') return [field.name, Boolean(value)];
     if (value === '' || value == null) return [field.name, null];
-    if (field.type === 'number' || field.type === 'money') return [field.name, Number(String(value).replace(',', '.'))];
+    if (field.type === 'money') return [field.name, parseMoney(String(value))];
+    if (field.type === 'number') return [field.name, Number(String(value).replace(',', '.'))];
     return [field.name, typeof value === 'string' ? value.trim() : value];
   }));
 }
 
 /** Formulário gerado a partir de uma lista de campos, com validação e erro do banco no rodapé. */
-export function RecordForm({ open, title, fields, initial, onClose, onSubmit, submitLabel = 'Salvar' }: {
+export function RecordForm({ open, title, fields, initial, onClose, onSubmit, submitLabel = 'Salvar', extraActions }: {
   open: boolean; title: string; fields: FieldSpec[]; initial?: object | null; onClose: () => void;
-  onSubmit: (values: Record<string, unknown>) => Promise<void>; submitLabel?: string;
+  onSubmit: (values: Record<string, unknown>) => Promise<void>; submitLabel?: string; extraActions?: React.ReactNode;
 }) {
   const [values, setValues] = useState<Values>(() => toValues(initial, fields));
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -54,7 +56,7 @@ export function RecordForm({ open, title, fields, initial, onClose, onSubmit, su
     for (const field of fields) {
       const value = values[field.name];
       if (field.required && (value === '' || value == null)) found[field.name] = 'Preencha este campo.';
-      if ((field.type === 'number' || field.type === 'money') && value !== '' && Number.isNaN(Number(String(value).replace(',', '.')))) found[field.name] = 'Informe um número.';
+      if ((field.type === 'number' || field.type === 'money') && value !== '' && Number.isNaN(field.type === 'money' ? parseMoney(String(value)) : Number(String(value).replace(',', '.')))) found[field.name] = 'Informe um número.';
     }
     setErrors(found);
     if (Object.keys(found).length) return;
@@ -67,7 +69,7 @@ export function RecordForm({ open, title, fields, initial, onClose, onSubmit, su
 
   return (
     <Dialog open={open} title={title} onClose={onClose}
-      footer={<>{failure && <p role="alert" className="mr-auto text-[var(--red)]">{failure}</p>}<Button onClick={onClose}>Cancelar</Button><Button variant="primary" type="submit" form="record-form" loading={saving}>{submitLabel}</Button></>}>
+      footer={<>{extraActions}{failure && <p role="alert" className="mr-auto text-[var(--red)]">{failure}</p>}<Button onClick={onClose}>Cancelar</Button><Button variant="primary" type="submit" form="record-form" loading={saving}>{submitLabel}</Button></>}>
       <form id="record-form" noValidate onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         {fields.map(field => {
           const common = { key: field.name, label: field.label + (field.required ? ' *' : ''), hint: field.hint, error: errors[field.name], className: field.full || field.type === 'textarea' ? 'sm:col-span-2' : '' };

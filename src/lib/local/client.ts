@@ -407,7 +407,19 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
           changed(['files']);
           return { data: { path }, error: null };
         },
-        getPublicUrl: (path: string) => ({ data: { publicUrl: files.get(`${bucket}/${path}`) || '' } })
+        getPublicUrl: (path: string) => ({ data: { publicUrl: files.get(`${bucket}/${path}`) || '' } }),
+        // No modo local o arquivo já está no banco: o "link assinado" é o próprio data URL.
+        createSignedUrl: async (path: string) => {
+          await ready;
+          const url = files.get(`${bucket}/${path}`);
+          return url ? { data: { signedUrl: url }, error: null } : { data: null, error: new LocalError('Arquivo não encontrado.') };
+        },
+        remove: async (paths: string[]) => {
+          await ready;
+          for (const path of paths) { db.run('DELETE FROM files WHERE path = ?', [`${bucket}/${path}`]); files.delete(`${bucket}/${path}`); }
+          changed(['files']);
+          return { data: paths.map(name => ({ name })), error: null };
+        }
       })
     },
     /** Arquivo .sqlite completo, para backup ou para levar a outro computador. */

@@ -23,22 +23,35 @@ export function Panel({ title, actions, children, className, glow = false }: { t
   );
 }
 
-export function Kpi({ label, value, detail, tone, glow = false }: { label: string; value: string; detail?: string; tone?: 'green' | 'red'; glow?: boolean }) {
+export type KpiTone = 'green' | 'red' | 'amber' | 'blue';
+const KPI_TONE: Record<KpiTone, string> = { green: 'text-[var(--green)]', red: 'text-[var(--red)]', amber: 'text-[var(--amber)]', blue: 'text-[var(--blue)]' };
+
+/**
+ * Indicador. O valor escala com a largura do próprio cartão (container query), então
+ * valores grandes como R$ 125.430,00 cabem no celular sem vazar da caixa.
+ */
+export function Kpi({ label, value, detail, tone, glow = false, icon, className }: { label: string; value: string; detail?: ReactNode; tone?: KpiTone; glow?: boolean; icon?: ReactNode; className?: string }) {
   return (
-    <div className={cn('panel animate-rise grid content-start gap-4 !p-5', glow && 'panel-glow')}>
-      <span className="font-display text-[17px] font-medium">{label}</span>
-      <div className="grid gap-1.5">
-        <strong className={cn('font-display text-[clamp(26px,2.6vw,36px)] leading-tight font-semibold tracking-[-.01em] tabular-nums', tone === 'green' && 'text-[var(--green)]', tone === 'red' && 'text-[var(--red)]')}>{value}</strong>
+    <div className={cn('panel animate-rise @container grid min-w-0 content-start gap-3 !p-4 sm:!p-5', glow && 'panel-glow', className)}>
+      <span className="flex min-w-0 items-center gap-2 font-display text-[15px] font-medium sm:text-[17px]">
+        {icon && <span className={cn('shrink-0', tone ? KPI_TONE[tone] : 'text-[var(--muted)]')} aria-hidden>{icon}</span>}
+        <span className="min-w-0">{label}</span>
+      </span>
+      <div className="grid min-w-0 gap-1.5">
+        <strong className={cn('font-display text-[clamp(18px,13cqi,34px)] leading-tight font-semibold tracking-[-.01em] tabular-nums [overflow-wrap:anywhere]', tone && KPI_TONE[tone])}>{value}</strong>
         {detail && <small className="text-[12px] text-[var(--muted)]">{detail}</small>}
       </div>
     </div>
   );
 }
 
-export function Avatar({ name, src, size = 32 }: { name: string; src?: string | null; size?: number }) {
+/** Foto ou iniciais. `square` para logos de clientes (cantos arredondados, imagem inteira sem corte). */
+export function Avatar({ name, src, size = 32, square = false }: { name: string; src?: string | null; size?: number; square?: boolean }) {
   return (
-    <span aria-hidden className="inline-grid shrink-0 place-items-center overflow-hidden rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] font-bold text-[var(--accent)]" style={{ width: size, height: size, fontSize: size * 0.36 }}>
-      {src ? <img src={src} alt="" className="size-full object-cover" /> : initials(name)}
+    <span aria-hidden className={cn('inline-grid shrink-0 place-items-center overflow-hidden border font-bold',
+      square ? 'rounded-[28%] border-[var(--outline)] bg-[var(--surface-2)] text-[var(--ink)]' : 'rounded-full border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]',
+      )} style={{ width: size, height: size, fontSize: size * 0.36 }}>
+      {src ? <img src={src} alt="" loading="lazy" className={cn('size-full', square ? 'object-contain p-[8%]' : 'object-cover')} /> : initials(name)}
     </span>
   );
 }

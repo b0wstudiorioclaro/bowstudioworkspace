@@ -187,6 +187,16 @@ await check('sem a área, some a demanda não atribuída', async () => {
   assert.deepEqual((await as(limited, `select title from public.tasks`)).map(r => r.title), ['Arte do post']);
 });
 
+await check('arquivos do cliente: a equipe lê, só quem edita Clientes grava e cliente não vê', async () => {
+  const [file] = await as(owner, `insert into public.client_files (organization_id, client_id, name, url) values ($1, $2, 'Pasta do Drive', 'https://drive.google.com/x') returning id`, [orgA, client.id]);
+  assert.ok(file.id);
+  assert.equal((await as(colab, `select count(*)::int n from public.client_files`))[0].n, 1);
+  await fails(as(colab, `insert into public.client_files (organization_id, client_id, name, url) values ($1, $2, 'Outra', 'https://x.test')`, [orgA, client.id]), /row-level security/);
+  assert.equal((await as(clientUser, `select count(*)::int n from public.client_files`))[0].n, 0);
+  await fails(as(owner, `insert into public.client_files (organization_id, client_id, name, url) values ($1, $2, 'Sem http', 'javascript:alert(1)')`, [orgA, client.id]), /check/);
+  await fails(as(owner, `insert into public.client_files (organization_id, client_id, name, kind) values ($1, $2, 'Vazio', 'file')`, [orgA, client.id]), /client_files_target/);
+});
+
 for (const [status, name] of results) console.log(`${status === 'ok' ? '✔' : '✖'} ${name}`);
 const failed = results.filter(([status]) => status !== 'ok').length;
 console.log(`\n${results.length - failed}/${results.length} verificações passaram.`);

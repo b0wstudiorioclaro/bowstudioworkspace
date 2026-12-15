@@ -81,6 +81,44 @@ export function financeSummary(rows: Transaction[], from = '', to = '9999-12-31'
   };
 }
 
+/** Mês (AAAA-MM) → primeiro e último dia, e o mês seguinte. */
+export const monthRange = (month: string) => ({ from: `${month}-01`, to: iso(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)) });
+export const nextMonth = (month: string, amount = 1) => iso(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1 + amount, 1)).slice(0, 7);
+
+/** Data de competência de um lançamento: vencimento; sem vencimento, a data do pagamento ou do cadastro. */
+export const competence = (row: Pick<Transaction, 'due_date' | 'payment_date' | 'created_at'>) => row.due_date || row.payment_date || (row.created_at || '').slice(0, 10);
+
+/**
+ * Fechamento por competência (receitas e despesas com vencimento no período, pagas ou não; canceladas fora).
+ * `result` = faturamento − despesas: quanto sobra para o mês seguinte se tudo for pago como previsto.
+ * Entradas e saídas manuais (transferências) não são faturamento nem despesa e ficam só no caixa.
+ */
+export function periodTotals(rows: Transaction[], from = '', to = '9999-12-31', day = today()) {
+  const active = rows.filter(row => row.status !== 'cancelled');
+  const inside = active.filter(row => { const when = competence(row); return when >= from && when <= to; });
+  const incomes = inside.filter(row => row.type === 'income');
+  const expenses = inside.filter(row => row.type === 'expense');
+  const income = total(incomes), expense = total(expenses);
+  const late = (type: Transaction['type']) => active.filter(row => row.type === type && row.status === 'pending' && row.due_date && row.due_date < from && row.due_date < day);
+  return {
+    income, expense,
+    incomeReceived: total(incomes.filter(row => row.status === 'paid')),
+    incomePending: total(incomes.filter(row => row.status === 'pending')),
+    expensePaid: total(expenses.filter(row => row.status === 'paid')),
+    expensePending: total(expenses.filter(row => row.status === 'pending')),
+    result: (cents(income) - cents(expense)) / 100,
+    /** Pendentes de meses anteriores (ainda não pagos). */
+    lateIncome: total(late('income')), lateIncomeCount: late('income').length,
+    lateExpense: total(late('expense')), lateExpenseCount: late('expense').length,
+    count: inside.length
+  };
+}
+
+/** Situação exibida de um lançamento: pendente com vencimento passado vira "vencido". */
+export type TxState = 'pending' | 'paid' | 'cancelled' | 'overdue';
+export const txState = (row: Pick<Transaction, 'status' | 'due_date'>, day = today()): TxState =>
+  row.status === 'pending' && row.due_date && row.due_date < day ? 'overdue' : row.status;
+
 /** Série semanal do mês para o gráfico: entradas, saídas e saldo acumulado. */
 /**
  * Pró-labore por sócio no período: pago (pela data efetiva) e a pagar (pendente com vencimento no período,

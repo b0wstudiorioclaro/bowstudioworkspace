@@ -11,3 +11,9 @@ export const dateTime = (value: string | null | undefined) => value ? new Date(v
 export const initials = (name: string) => name.trim().split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase() || '?';
 export const cn = (...values: Array<string | false | null | undefined>) => values.filter(Boolean).join(' ');
 export const uid = () => crypto.randomUUID();
+/** Lê valores digitados como 1.500,00, 1500,5 ou 1500.50. Vazio ou inválido vira NaN. */
+export const parseMoney = (value: string | number | null | undefined) => {
+  const raw = String(value ?? '').replace(/[R$\s]/g, '');
+  if (!raw) return NaN;
+  return Number(raw.includes(',') ? raw.replace(/\./g, '').replace(',', '.') : raw);
+};

@@ -32,6 +32,9 @@ export const CONTRACT: Record<import('@/utils/domain').ContractState, { label: s
   assinado: { label: 'Assinado', tone: 'green' }, vencendo: { label: 'Vence em breve', tone: 'orange' }, vencido: { label: 'Vencido', tone: 'red' }, encerrado: { label: 'Encerrado', tone: 'neutral' }
 };
 export const TX_STATUS: Record<TransactionStatus, { label: string; tone: Tone }> = { pending: { label: 'Pendente', tone: 'amber' }, paid: { label: 'Pago', tone: 'green' }, cancelled: { label: 'Cancelado', tone: 'neutral' } };
+/** Situação exibida (com "vencido" derivado do vencimento). Receita paga aparece como "Recebido". */
+export const TX_STATE: Record<import('@/utils/domain').TxState, { label: string; tone: Tone }> = { pending: { label: 'A vencer', tone: 'amber' }, overdue: { label: 'Vencido', tone: 'red' }, paid: { label: 'Pago', tone: 'green' }, cancelled: { label: 'Cancelado', tone: 'neutral' } };
+export const TX_TONE: Record<TransactionType, Tone> = { income: 'green', expense: 'red', transfer_in: 'cyan', transfer_out: 'orange' };
 export const APPROVAL: Record<ApprovalStatus, { label: string; tone: Tone }> = { pending: { label: 'Em aprovação', tone: 'amber' }, approved: { label: 'Aprovado', tone: 'green' }, changes_requested: { label: 'Ajustes pedidos', tone: 'orange' } };
 export const options = <T extends string>(map: Record<T, string | { label: string }>) =>
   (Object.entries(map) as Array<[T, string | { label: string }]>).map(([value, item]) => ({ value, label: typeof item === 'string' ? item : item.label }));

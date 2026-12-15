@@ -1,104 +1,123 @@
-import { useCallback, useEffect, useState } from 'react';
-import { ExternalLink, FileText, MessageCircle, Mail } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { CircleSlash, FileText, FolderKanban, ListTodo, Mail, MessageCircle, Plus, Repeat, Search, Target } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
-import { useToast } from '@/contexts/ToastContext';
-import { friendlyError, supabase } from '@/lib/supabase';
-import { ResourcePage } from '@/components/ResourcePage';
-import { RecordForm, type FieldSpec } from '@/components/RecordForm';
-import { Avatar } from '@/components/ui/Layout';
+import { useRecords } from '@/hooks/useRecords';
+import { Button } from '@/components/ui/Button';
+import { EmptyState, ErrorBanner, Skeleton } from '@/components/ui/Feedback';
+import { Avatar, PageHeader } from '@/components/ui/Layout';
 import { Badge } from '@/components/ui/StatusBadge';
-import { contractState } from '@/utils/domain';
-import { date } from '@/utils/format';
+import { contractState, isOpenStatus } from '@/utils/domain';
+import { cn, money } from '@/utils/format';
 import { CONTRACT } from '@/utils/labels';
-import type { Client, ClientContract } from '@/types';
+import type { Client, Project, Task } from '@/types';
+import { ClientForm } from '@/features/clients/ClientForm';
+import { CLIENT_STATUS, whatsapp } from '@/features/clients/meta';
+import { useContracts } from '@/features/clients/useContracts';
 
-const STATUS_TONE = { ativo: 'green', pausado: 'orange', encerrado: 'neutral' } as const;
-const fields: FieldSpec[] = [
-  { name: 'name', label: 'Nome', required: true, full: true },
-  { name: 'company', label: 'Razão social ou empresa' },
-  { name: 'category', label: 'Tipo de contrato', type: 'select', required: true, options: [{ value: 'servico', label: 'Recorrente' }, { value: 'projeto', label: 'Projeto pontual' }] },
-  { name: 'status', label: 'Status da parceria', type: 'select', required: true, options: [{ value: 'ativo', label: 'Ativo' }, { value: 'pausado', label: 'Pausado' }, { value: 'encerrado', label: 'Encerrado' }] },
-  { name: 'start_date', label: 'Início da parceria', type: 'date' },
-  { name: 'email', label: 'E-mail', type: 'email' },
-  { name: 'phone', label: 'WhatsApp', type: 'tel' },
-  { name: 'services', label: 'Serviços contratados', hint: 'Separe por vírgulas.', full: true },
-  { name: 'notes', label: 'Observações', type: 'textarea' }
-];
-const contractFields: FieldSpec[] = [
-  { name: 'contract_status', label: 'Situação do contrato', type: 'select', required: true, options: [{ value: 'pendente', label: 'A enviar' }, { value: 'enviado', label: 'Enviado, aguardando assinatura' }, { value: 'assinado', label: 'Assinado' }, { value: 'encerrado', label: 'Encerrado' }] },
-  { name: 'signed_at', label: 'Assinado em', type: 'date' },
-  { name: 'expires_at', label: 'Vigência até', type: 'date', hint: 'Deixe vazio se não houver data de fim.' },
-  { name: 'contract_value', label: 'Valor contratado (R$)', type: 'money' },
-  { name: 'payment_method', label: 'Meio de pagamento', type: 'select', options: ['Pix', 'Transferência bancária', 'Boleto', 'Cartão de crédito', 'Outro'].map(value => ({ value, label: value })) },
-  { name: 'tax_id', label: 'CNPJ ou CPF' },
-  { name: 'contact_name', label: 'Contato financeiro' },
-  { name: 'contract_url', label: 'Link do contrato', type: 'url', full: true }
-];
+type Tab = 'servico' | 'projeto' | 'encerrados';
 
+/** Clientes separados em recorrentes, de projeto pontual e encerrados. Cada cartão abre a página do cliente. */
 export default function ClientsPage() {
-  const { can, orgId } = useCurrentOrg();
-  const notify = useToast();
-  const [contract, setContract] = useState<{ client: Client; data: Partial<ClientContract> | null } | null>(null);
-  // Contratos de todos os clientes, para a coluna de situação (só para quem vê o financeiro; o RLS confirma).
-  const [contracts, setContracts] = useState<Record<string, ClientContract>>({});
-  const loadContracts = useCallback(async () => {
-    if (!can.finance) return;
-    const { data } = await supabase.from('client_contracts').select('*').eq('organization_id', orgId);
-    setContracts(Object.fromEntries(((data as ClientContract[] | null) || []).map(item => [item.client_id, item])));
-  }, [can.finance, orgId]);
-  useEffect(() => { void loadContracts(); }, [loadContracts]);
+  const { can } = useCurrentOrg();
+  const clients = useRecords<Client>('clients', { order: { column: 'name', ascending: true } });
+  const projects = useRecords<Project>('projects', { select: 'id, client_id, status, organization_id, created_at, archived_at' });
+  const tasks = useRecords<Task>('tasks', { select: 'id, client_id, status, archived_at, organization_id, created_at' });
+  const contracts = useContracts();
+  const [tab, setTab] = useState<Tab>('servico');
+  const [query, setQuery] = useState('');
+  const [creating, setCreating] = useState(false);
 
-  const openContract = async (client: Client) => {
-    const { data, error } = await supabase.from('client_contracts').select('*').eq('client_id', client.id).maybeSingle();
-    if (error) { notify(friendlyError(error), { error: true }); return; }
-    setContract({ client, data: data || { contract_status: 'pendente' } });
-  };
+  const counts = useMemo(() => {
+    const result = new Map<string, { projects: number; tasks: number }>();
+    const get = (id: string) => result.get(id) || (result.set(id, { projects: 0, tasks: 0 }), result.get(id)!);
+    for (const project of projects.rows) if (project.client_id && isOpenStatus(project.status)) get(project.client_id).projects++;
+    for (const task of tasks.rows) if (task.client_id && isOpenStatus(task.status)) get(task.client_id).tasks++;
+    return result;
+  }, [projects.rows, tasks.rows]);
+
+  const groups = useMemo(() => {
+    const text = query.trim().toLowerCase();
+    const found = clients.rows.filter(row => !text || `${row.name} ${row.company || ''} ${row.services.join(' ')}`.toLowerCase().includes(text));
+    return {
+      servico: found.filter(row => row.status !== 'encerrado' && row.category !== 'projeto'),
+      projeto: found.filter(row => row.status !== 'encerrado' && row.category === 'projeto'),
+      encerrados: found.filter(row => row.status === 'encerrado')
+    };
+  }, [clients.rows, query]);
+  const list = groups[tab];
+  const monthly = groups.servico.filter(row => row.status === 'ativo').reduce((sum, row) => sum + (Number(contracts[row.id]?.contract_value) || 0), 0);
+
+  const TABS: Array<{ value: Tab; label: string; icon: typeof Repeat }> = [
+    { value: 'servico', label: 'Recorrentes', icon: Repeat },
+    { value: 'projeto', label: 'Projetos pontuais', icon: Target },
+    { value: 'encerrados', label: 'Encerrados', icon: CircleSlash }
+  ];
 
   return (
     <>
-      <ResourcePage<Client> config={{
-        table: 'clients', title: 'Clientes', entity: 'cliente', description: 'Parcerias, contatos e serviços de cada cliente.',
-        fields, order: { column: 'name', ascending: true }, canCreate: can.editClients, canEdit: can.editClients, canDelete: can.editClients,
-        deleteImpact: 'Projetos, demandas e lançamentos continuam no sistema, sem o vínculo com o cliente.',
-        searchText: row => `${row.name} ${row.company || ''} ${row.services.join(' ')}`, label: row => row.name,
-        prepare: values => ({ ...values, services: String(values.services || '').split(',').map(item => item.trim()).filter(Boolean) }),
-        columns: [
-          { key: 'name', label: 'Cliente', render: row => <span className="flex items-center gap-3"><Avatar name={row.name} src={row.logo_url} /><span><strong>{row.name}</strong><small className="block text-[var(--muted)]">{row.services.join(', ') || 'Sem serviços cadastrados'}</small></span></span> },
-          { key: 'category', label: 'Tipo', render: row => row.category === 'projeto' ? 'Projeto pontual' : 'Recorrente' },
-          { key: 'status', label: 'Parceria', render: row => <Badge tone={STATUS_TONE[row.status]}>{row.status[0].toUpperCase() + row.status.slice(1)}</Badge> },
-          { key: 'since', label: 'Desde', render: row => date(row.start_date) },
-          ...(can.finance ? [{ key: 'contract', label: 'Contrato', render: (row: Client) => {
-            const current = contracts[row.id];
-            const state = CONTRACT[contractState(current)];
+      <PageHeader title="Clientes" description="Clientes recorrentes (mensalidade) separados dos clientes de projeto pontual."
+        actions={can.editClients && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setCreating(true)}>Novo cliente</Button>} />
+      {clients.error && <div className="mb-4"><ErrorBanner message={clients.error} onRetry={clients.reload} /></div>}
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <div role="group" aria-label="Tipo de cliente" className="inline-flex flex-wrap gap-1.5">
+          {TABS.map(item => (
+            <button key={item.value} type="button" aria-pressed={tab === item.value} onClick={() => setTab(item.value)} className="pill gap-2">
+              <item.icon size={15} aria-hidden />{item.label}<span className="rounded-full bg-[var(--surface-2)] px-2 text-[12px] tabular-nums">{groups[item.value].length}</span>
+            </button>
+          ))}
+        </div>
+        <label className="relative block w-full sm:max-w-xs">
+          <span className="sr-only">Buscar cliente</span>
+          <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
+          <input className="control pl-9" placeholder="Buscar cliente ou serviço" value={query} onChange={event => setQuery(event.target.value)} />
+        </label>
+      </div>
+      {tab === 'servico' && can.finance && monthly > 0 && <p className="mb-3 text-[13px] text-[var(--muted)]">Mensalidades dos recorrentes ativos: <strong className="text-[var(--income)]">{money(monthly)}</strong></p>}
+
+      {clients.loading ? <Skeleton rows={4} /> : !list.length ? (
+        <div className="panel"><EmptyState title={query ? 'Nada encontrado' : tab === 'encerrados' ? 'Nenhum cliente encerrado' : `Nenhum cliente ${tab === 'servico' ? 'recorrente' : 'de projeto'}`}
+          text={query ? 'Ajuste a busca.' : undefined}
+          action={!query && tab !== 'encerrados' && can.editClients ? <Button variant="primary" icon={<Plus size={17} />} onClick={() => setCreating(true)}>Cadastrar cliente</Button> : undefined} /></div>
+      ) : (
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {list.map(client => {
+            const status = CLIENT_STATUS[client.status] || CLIENT_STATUS.ativo;
+            const contract = contracts[client.id];
+            const state = CONTRACT[contractState(contract)];
+            const count = counts.get(client.id) || { projects: 0, tasks: 0 };
             return (
-              <span className="flex flex-wrap items-center gap-1.5">
-                <button type="button" className="rounded-full" onClick={() => void openContract(row)} aria-label={`Contrato de ${row.name}: ${state.label}. Editar`} title="Editar contrato">
-                  <Badge tone={state.tone}><FileText size={12} aria-hidden />{state.label}</Badge>
-                </button>
-                {current?.expires_at && <small className="text-[12px] text-[var(--muted)] tabular-nums">até {date(current.expires_at)}</small>}
-                {current?.contract_url && <a className="btn btn-ghost btn-icon !size-8 !min-h-8" href={current.contract_url} target="_blank" rel="noopener" aria-label={`Abrir contrato de ${row.name}`} title="Abrir contrato"><ExternalLink size={14} /></a>}
-              </span>
+              <li key={client.id} className="panel animate-rise relative grid content-start gap-4 !p-4 transition-colors hover:border-[var(--line-strong)]">
+                <div className="flex items-start gap-3">
+                  <Avatar square name={client.name} src={client.logo_url} size={52} />
+                  <div className="min-w-0 flex-1">
+                    {/* O link cobre o cartão inteiro (::after); as ações ficam acima dele. */}
+                    <Link to={`/clientes/${client.id}`} className="block truncate font-display text-[17px] font-medium text-[var(--ink)] no-underline after:absolute after:inset-0 after:rounded-[24px] after:content-['']">{client.name}</Link>
+                    <small className="block truncate text-[var(--muted)]">{client.services.join(', ') || client.company || 'Sem serviços cadastrados'}</small>
+                  </div>
+                  <Badge tone={status.tone}><status.icon size={13} aria-hidden />{status.label}</Badge>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-[var(--muted)]">
+                  <span className="inline-flex items-center gap-1.5"><FolderKanban size={14} aria-hidden />{count.projects} {count.projects === 1 ? 'projeto' : 'projetos'}</span>
+                  <span className="inline-flex items-center gap-1.5"><ListTodo size={14} aria-hidden />{count.tasks} {count.tasks === 1 ? 'demanda aberta' : 'demandas abertas'}</span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-3">
+                  <span className="flex flex-wrap items-center gap-2">
+                    {can.finance && <Badge tone={state.tone}><FileText size={12} aria-hidden />{state.label}</Badge>}
+                    {can.finance && contract?.contract_value != null && <strong className={cn('text-[13px] tabular-nums', 'text-[var(--income)]')}>{money(contract.contract_value)}{client.category !== 'projeto' && <small className="font-normal text-[var(--muted)]">/mês</small>}</strong>}
+                  </span>
+                  <span className="relative z-10 flex gap-1">
+                    {client.phone && <a className="btn btn-ghost btn-icon" href={whatsapp(client.phone)} target="_blank" rel="noopener" aria-label={`WhatsApp de ${client.name}`} title="WhatsApp"><MessageCircle size={16} /></a>}
+                    {client.email && <a className="btn btn-ghost btn-icon" href={`mailto:${client.email}`} aria-label={`E-mail de ${client.name}`} title="E-mail"><Mail size={16} /></a>}
+                  </span>
+                </div>
+              </li>
             );
-          } }] : [])
-        ],
-        groups: [
-          { key: 'ativos', title: 'Clientes ativos', filter: row => row.status !== 'encerrado', empty: 'Nenhum cliente ativo' },
-          { key: 'encerrados', title: 'Clientes encerrados', filter: row => row.status === 'encerrado', empty: 'Nenhum cliente encerrado' }
-        ],
-        rowActions: row => <>
-          {row.phone && <a className="btn btn-ghost btn-icon" href={`https://wa.me/${row.phone.replace(/\D/g, '').replace(/^(?!55)(\d{10,11})$/, '55$1')}`} target="_blank" rel="noopener" aria-label={`WhatsApp de ${row.name}`} title="WhatsApp"><MessageCircle size={16} /></a>}
-          {row.email && <a className="btn btn-ghost btn-icon" href={`mailto:${row.email}`} aria-label={`E-mail de ${row.name}`} title="E-mail"><Mail size={16} /></a>}
-        </>
-      }} />
-      {contract && (
-        <RecordForm open title={`Contrato · ${contract.client.name}`} fields={contractFields} initial={contract.data} onClose={() => setContract(null)}
-          onSubmit={async values => {
-            const { error } = await supabase.from('client_contracts').upsert({ ...values, client_id: contract.client.id, organization_id: orgId });
-            if (error) throw new Error(friendlyError(error));
-            notify('Contrato salvo');
-            void loadContracts();
-          }} />
+          })}
+        </ul>
       )}
+      {creating && <ClientForm defaultCategory={tab === 'projeto' ? 'projeto' : 'servico'} onClose={() => setCreating(false)} />}
     </>
   );
 }

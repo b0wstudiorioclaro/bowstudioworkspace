@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, CalendarCheck, CalendarDays, FileCheck2 } from 'lucide-react';
+import { AlertTriangle, ArrowDownRight, ArrowUpRight, CalendarCheck, CalendarDays, FileCheck2, Hourglass, PiggyBank } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useRecords } from '@/hooks/useRecords';
@@ -9,7 +9,7 @@ import { EmptyState, Skeleton } from '@/components/ui/Feedback';
 import { Kpi, PageHeader, Panel } from '@/components/ui/Layout';
 import { StatusBadge } from '@/components/ui/StatusBadge';
 import { FinanceChart } from '@/features/finance/FinanceChart';
-import { displayStatus, financeSummary, isOpenStatus, isOverdue, monthSeries, projectProgress, shiftDay, today } from '@/utils/domain';
+import { displayStatus, financeSummary, isOpenStatus, isOverdue, monthRange, monthSeries, periodTotals, projectProgress, shiftDay, today } from '@/utils/domain';
 import { dateTime, money } from '@/utils/format';
 import { STATUS } from '@/utils/labels';
 import type { Approval, AuditLog, DisplayStatus, Task, Transaction } from '@/types';
@@ -34,6 +34,7 @@ export default function DashboardPage() {
   const counts = useMemo(() => ORDER.map(status => ({ status, count: tasks.rows.filter(task => task.status !== 'cancelado' && displayStatus(task) === status).length })).filter(item => item.count), [tasks.rows]);
   const total = counts.reduce((sum, item) => sum + item.count, 0);
   const finance = useMemo(() => can.finance ? financeSummary(transactions.rows, `${month}-01`, today()) : null, [can.finance, transactions.rows, month]);
+  const closing = useMemo(() => can.finance ? periodTotals(transactions.rows, monthRange(month).from, monthRange(month).to) : null, [can.finance, transactions.rows, month]);
   const activeProjects = lookups.projects.filter(project => isOpenStatus(project.status)).slice(0, 6);
   const first = (profile?.full_name || user?.email || '').split(' ')[0];
   const hour = new Date().getHours();
@@ -59,10 +60,10 @@ export default function DashboardPage() {
       </section>
       {finance && (
         <section aria-label="Financeiro" className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <Kpi label="Saldo em caixa" value={money(finance.balance)} detail="Só o que foi pago" glow />
-          <Kpi label="A receber" value={money(finance.receivable)} detail={`${finance.overdueReceivables.length} vencidas`} tone={finance.overdueReceivables.length ? 'red' : undefined} />
-          <Kpi label="Recebido no mês" value={money(finance.periodIncome)} tone="green" />
-          <Kpi label="Saldo projetado" value={money(finance.projected)} />
+          <Kpi label="Faturamento do mês" icon={<ArrowUpRight size={18} />} tone="green" value={money(closing!.income)} detail={`Recebido ${money(closing!.incomeReceived)}`} />
+          <Kpi label="Despesas do mês" icon={<ArrowDownRight size={18} />} tone="red" value={money(closing!.expense)} detail={`Pago ${money(closing!.expensePaid)}`} />
+          <Kpi glow label="Sobra do mês" icon={<PiggyBank size={18} />} tone={closing!.result >= 0 ? 'green' : 'red'} value={money(closing!.result)} detail="Faturamento − despesas" />
+          <Kpi label="A receber no mês" icon={<Hourglass size={18} />} tone="amber" value={money(closing!.incomePending)} detail={finance.overdueReceivables.length ? <span className="font-bold text-[var(--red)]">{finance.overdueReceivables.length} vencida{finance.overdueReceivables.length > 1 ? 's' : ''}</span> : `Em caixa: ${money(finance.balance)}`} />
         </section>
       )}
       <div className="grid gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(320px,1fr)]">

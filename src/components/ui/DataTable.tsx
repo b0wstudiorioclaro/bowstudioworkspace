@@ -21,7 +21,8 @@ export function DataTable<T extends { id: string }>({ rows, columns, loading, em
         <table className="data-table">
           <caption className="sr-only">{caption}</caption>
           <thead><tr>{columns.map(column => <th key={column.key} scope="col" className={column.className}>{column.label}</th>)}</tr></thead>
-          <tbody>{visible.map(row => <tr key={row.id}>{columns.map(column => <td key={column.key} data-label={column.label} className={column.className}>{column.render(row)}</td>)}</tr>)}</tbody>
+          {/* No celular a 1ª coluna (identificação) e as ações ocupam a linha toda, sem rótulo. */}
+          <tbody>{visible.map(row => <tr key={row.id}>{columns.map((column, index) => <td key={column.key} data-label={index === 0 || column.key === 'actions' ? undefined : column.label} data-actions={column.key === 'actions' || undefined} className={column.className}>{column.render(row)}</td>)}</tr>)}</tbody>
           {footer && <tfoot>{footer}</tfoot>}
         </table>
       </div>
