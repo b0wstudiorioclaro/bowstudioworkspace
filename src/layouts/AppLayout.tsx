@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { Skeleton } from '@/components/ui/Feedback';
 import { Bell, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Sun, X } from 'lucide-react';
 import logo from '@/assets/logos/logotipo-bow.svg';
 import symbol from '@/assets/logos/simbolo-bow.svg';
@@ -123,7 +124,8 @@ export function AppLayout() {
             </div>
           </header>
           <main id="conteudo" className="w-full px-4 pt-2 pb-16 sm:px-6">
-            <Outlet />
+            {/* Troca de página: o menu e o topo ficam; só o conteúdo mostra o carregamento. */}
+            <Suspense fallback={<div className="pt-6"><Skeleton rows={5} /></div>}><Outlet /></Suspense>
           </main>
         </div>
       </div>

@@ -12,7 +12,8 @@ import { cn, money } from '@/utils/format';
 import { CONTRACT } from '@/utils/labels';
 import type { Client, Project, Task } from '@/types';
 import { ClientForm } from '@/features/clients/ClientForm';
-import { CLIENT_STATUS, CLIENT_TYPE, SERVICES, serviceMeta, whatsapp } from '@/features/clients/meta';
+import { CLIENT_STATUS, CLIENT_TYPE, whatsapp } from '@/features/clients/meta';
+import { useServiceCatalog } from '@/features/clients/useServiceCatalog';
 import { ServiceTags } from '@/features/clients/ServiceTags';
 import { useContracts } from '@/features/clients/useContracts';
 
@@ -27,6 +28,7 @@ export default function ClientsPage() {
   const contracts = useContracts();
   const [tab, setTab] = useState<Tab>('todos');
   const [service, setService] = useState('');
+  const { catalog, meta } = useServiceCatalog();
   const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
 
@@ -41,14 +43,14 @@ export default function ClientsPage() {
   const groups = useMemo(() => {
     const text = query.trim().toLowerCase();
     const found = clients.rows.filter(row => (!text || `${row.name} ${row.company || ''} ${row.services.join(' ')}`.toLowerCase().includes(text))
-      && (!service || row.services.some(item => serviceMeta(item).label === service)));
+      && (!service || row.services.some(item => meta(item).label === service)));
     return {
       todos: found.filter(row => row.status !== 'encerrado'),
       servico: found.filter(row => row.status !== 'encerrado' && row.category !== 'projeto'),
       projeto: found.filter(row => row.status !== 'encerrado' && row.category === 'projeto'),
       encerrados: found.filter(row => row.status === 'encerrado')
     };
-  }, [clients.rows, query, service]);
+  }, [clients.rows, query, service, meta]);
   const list = groups[tab];
   const monthly = groups.servico.filter(row => row.status === 'ativo').reduce((sum, row) => sum + (Number(contracts[row.id]?.contract_value) || 0), 0);
 
@@ -81,7 +83,7 @@ export default function ClientsPage() {
       </div>
       <div role="group" aria-label="Filtrar por serviço" className="mb-4 flex flex-wrap gap-1.5">
         <button type="button" aria-pressed={!service} onClick={() => setService('')} className="pill !min-h-8 !px-3 text-[12.5px]">Todos os serviços</button>
-        {SERVICES.map(item => <button key={item.label} type="button" aria-pressed={service === item.label} onClick={() => setService(service === item.label ? '' : item.label)} className={`badge tone-${item.tone} !min-h-8 !px-3 !text-[12.5px] ${service === item.label ? 'shadow-[inset_0_0_0_1.5px_var(--tone-fg)]' : 'opacity-75 hover:opacity-100'}`}><item.icon size={13} aria-hidden />{item.label}</button>)}
+        {catalog.map(item => <button key={item.label} type="button" aria-pressed={service === item.label} onClick={() => setService(service === item.label ? '' : item.label)} className={`badge tone-${item.tone} !min-h-8 !px-3 !text-[12.5px] ${service === item.label ? 'shadow-[inset_0_0_0_1.5px_var(--tone-fg)]' : 'opacity-75 hover:opacity-100'}`}><item.icon size={13} aria-hidden />{item.label}</button>)}
       </div>
       {(tab === 'servico' || tab === 'todos') && can.finance && monthly > 0 && <p className="mb-3 text-[13px] text-[var(--muted)]">Mensalidades dos recorrentes ativos: <strong className="text-[var(--income)]">{money(monthly)}</strong></p>}
 

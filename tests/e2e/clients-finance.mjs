@@ -154,7 +154,9 @@ await step('financeiro: faturamento − despesas do mês e logo ao lado da descr
 
 await step('projetos e social media por cliente', async () => {
   await nav('Projetos');
-  await page.getByText('Casa Vértice').first().waitFor();
+  await page.locator('.panel', { hasText: 'Projetos ativos' }).getByText('Casa Vértice').first().waitFor();
+  await page.getByRole('heading', { name: 'Projetos encerrados' }).waitFor();
+  await shot('04a-projetos');
   await nav('Social Media');
   const cliente = page.getByLabel('Cliente', { exact: true });
   await cliente.selectOption({ label: 'Flash Pizzaria' });
@@ -206,6 +208,25 @@ await step('cores personalizadas em Configurações', async () => {
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim()), '#ff422a');
 });
 
+await step('tags próprias e aplicativo em Configurações', async () => {
+  await nav('Configurações');
+  await page.getByRole('button', { name: 'Tags', exact: true }).click();
+  await page.getByLabel(/^Nome da tag/).fill('Fotografia');
+  await page.getByRole('radio', { name: 'Verde' }).click();
+  await page.getByRole('checkbox', { name: /^Projetos/ }).check();
+  await page.getByRole('button', { name: 'Criar tag' }).click();
+  await page.getByText('Aparece em: Clientes, Projetos').waitFor();
+  await shot('06a-tags');
+  await nav('Clientes');
+  await page.getByRole('button', { name: 'Novo cliente' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Fotografia', exact: true }).waitFor();
+  await page.getByRole('dialog').getByRole('button', { name: 'Cancelar' }).click();
+  await nav('Configurações');
+  await page.getByRole('button', { name: 'Aplicativo', exact: true }).click();
+  await page.getByRole('heading', { name: 'Workspace no computador' }).waitFor();
+  await shot('06b-aplicativo');
+});
+
 assert.equal(await page.evaluate(() => window.__semRecarregar), true, 'nenhuma ação recarregou a página');
 
 for (const width of [360, 390]) {
@@ -229,6 +250,23 @@ for (const width of [360, 390]) {
   });
 }
 
+
+await step('limpar dados mantém a plataforma', async () => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await nav('Configurações');
+  await page.getByRole('button', { name: 'Limpar dados', exact: true }).first().click();
+  await page.locator('section').getByRole('button', { name: 'Limpar dados' }).click();
+  const dialog = page.getByRole('dialog');
+  assert.equal(await dialog.getByRole('button', { name: 'Apagar tudo' }).isDisabled(), true, 'só apaga depois de digitar LIMPAR');
+  await dialog.getByLabel('Digite LIMPAR para confirmar').fill('LIMPAR');
+  await dialog.getByRole('button', { name: 'Apagar tudo' }).click();
+  await page.getByText('Dados limpos').waitFor();
+  await nav('Clientes');
+  await page.getByText('Nenhum cliente cadastrado').waitFor();
+  await nav('Configurações');
+  await page.getByRole('button', { name: 'Tags', exact: true }).click();
+  await page.getByText('Fotografia').first().waitFor();
+});
 console.log(errors.length ? `erros de console: ${JSON.stringify(errors)}` : 'Sem erros de console.');
 await browser.close();
 process.exit(errors.length ? 1 : 0);

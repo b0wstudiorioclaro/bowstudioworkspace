@@ -10,14 +10,17 @@ import { cn } from '@/utils/format';
 import { MembersSection } from '@/features/settings/MembersSection';
 import { BackupSection } from '@/features/settings/BackupSection';
 import { AppearanceSection } from '@/features/settings/AppearanceSection';
+import { TagsSection } from '@/features/settings/TagsSection';
+import { InstallSection } from '@/features/settings/InstallSection';
+import { ClearDataSection } from '@/features/settings/ClearDataSection';
 
-type SectionId = 'organizacao' | 'aparencia' | 'acessos' | 'financeiro' | 'backup' | 'privacidade';
+type SectionId = 'organizacao' | 'aparencia' | 'tags' | 'acessos' | 'financeiro' | 'aplicativo' | 'backup' | 'limpar' | 'privacidade';
 
 export default function SettingsPage() {
   const { can, membership, orgId } = useCurrentOrg();
   const { reload } = useOrg();
   const notify = useToast();
-  const sections = ([['organizacao', 'Organização', can.owner], ['aparencia', 'Aparência', true], ['acessos', 'Equipe e acessos', can.manageMembers], ['financeiro', 'Financeiro', can.finance], ['backup', 'Backup e migração', can.staff], ['privacidade', 'Privacidade', true]] as Array<[SectionId, string, boolean]>).filter(([, , show]) => show);
+  const sections = ([['organizacao', 'Organização', can.owner], ['aparencia', 'Aparência', true], ['tags', 'Tags', can.owner], ['acessos', 'Equipe e acessos', can.manageMembers], ['financeiro', 'Financeiro', can.finance], ['aplicativo', 'Aplicativo', true], ['backup', 'Backup e migração', can.staff], ['limpar', 'Limpar dados', can.owner], ['privacidade', 'Privacidade', true]] as Array<[SectionId, string, boolean]>).filter(([, , show]) => show);
   const [params] = useSearchParams();
   const [active, setActive] = useState<SectionId>(() => sections.find(([id]) => id === params.get('secao'))?.[0] ?? sections[0][0]);
   const [orgName, setOrgName] = useState(membership.organization?.name || '');
@@ -56,8 +59,11 @@ export default function SettingsPage() {
             <TextField label="Favorecido (nome e CNPJ)" value={financeSettings.receiver_name} onChange={event => setFinanceSettings({ ...financeSettings, receiver_name: event.target.value })} />
             <TextArea label="Observações padrão da nota de cobrança" value={financeSettings.invoice_notes} onChange={event => setFinanceSettings({ ...financeSettings, invoice_notes: event.target.value })} />
             <Button variant="primary" type="submit" className="justify-self-start">Salvar</Button></form>}
+          {active === 'tags' && <TagsSection />}
+          {active === 'aplicativo' && <InstallSection />}
           {active === 'backup' && <BackupSection />}
-          {active === 'privacidade' && <div className="grid gap-2 text-[var(--muted)]"><p>Seus dados de conta ficam no Supabase Authentication e o perfil na organização. Para excluir sua conta, peça ao owner da organização; o pedido é atendido no painel do Supabase.</p><p>Os registros de clientes ficam isolados por organização no banco (Row Level Security).</p></div>}
+          {active === 'limpar' && <ClearDataSection />}
+          {active === 'privacidade' && <div className="grid gap-2 text-[var(--muted)]"><p>Seus dados de conta ficam no Supabase Authentication e o perfil na organização. Para excluir sua conta, peça a um sócio da organização; o pedido é atendido no painel do Supabase.</p><p>Os registros de clientes ficam isolados por organização no banco (Row Level Security).</p></div>}
         </Panel>
       </div>
     </>

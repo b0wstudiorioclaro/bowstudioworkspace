@@ -35,7 +35,7 @@ export function SetupPage() {
     await reload();
   };
   return (
-    <AuthLayout title="Configure sua organização" description={`Conectado como ${user?.email}. Se você recebeu um convite, abra o link do e-mail. Para começar do zero, crie a organização: você será o owner.`}
+    <AuthLayout title="Configure sua organização" description={`Conectado como ${user?.email}. Se você recebeu um convite, abra o link do e-mail. Para começar do zero, crie a organização: você será o sócio responsável por ela.`}
       footer={<button type="button" className="text-[var(--accent)]" onClick={() => void signOut()}>Sair</button>}>
       <form onSubmit={submit} className="grid gap-4">
         <TextField label="Nome da organização" required value={name} onChange={event => setName(event.target.value)} />

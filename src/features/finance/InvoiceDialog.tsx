@@ -22,7 +22,7 @@ interface Draft {
   method: string; pixKey: string; receiver: string; notes: string; register: boolean;
 }
 
-const invoiceNumber = () => `B0W-${today().slice(0, 7).replace('-', '')}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+const invoiceNumber = () => `BOW-${today().slice(0, 7).replace('-', '')}-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
 
 /**
  * Nota de cobrança em A4 para um cliente: pré-visualização ao vivo e impressão (ou "Salvar como PDF" do navegador).

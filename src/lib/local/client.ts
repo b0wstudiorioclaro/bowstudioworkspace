@@ -389,7 +389,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
         return { data: { user: value!.user, session: value }, error: null };
       },
       signOut: async () => { setSession(null, 'SIGNED_OUT'); return { error: null }; },
-      resetPasswordForEmail: async () => ({ data: null, error: new LocalError('No modo local não há envio de e-mail. Peça ao owner para redefinir sua senha em Configurações → Equipe e acessos.') }),
+      resetPasswordForEmail: async () => ({ data: null, error: new LocalError('No modo local não há envio de e-mail. Peça a um sócio para redefinir sua senha em Configurações → Equipe e acessos.') }),
       updateUser: async ({ password }: { password?: string }) => {
         const user = currentUser();
         if (!user) return { data: { user: null }, error: new LocalError('Entre novamente.') };

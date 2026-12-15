@@ -6,6 +6,7 @@ import { Checkbox, SelectField, TextArea, TextField } from '@/components/ui/Fiel
 import { useLookups } from '@/hooks/useLookups';
 import { PRIORITY, STATUS, WORK_STATUSES, options } from '@/utils/labels';
 import { uid } from '@/utils/format';
+import { useTags } from '@/features/tags/useTags';
 import type { ChecklistItem, Priority, Task, WorkStatus } from '@/types';
 
 export const TASK_CATEGORIES = ['Social Media', 'Tráfego Pago', 'Identidade Visual', 'Website', 'Landing Page', 'Edição de vídeo', 'Revisão', 'Interna', 'Outro'];
@@ -15,6 +16,9 @@ export type TaskDraft = Partial<Task>;
 
 /** Criação e edição de demanda com checklist. Valida vínculo cliente × projeto antes de gravar. */
 export function TaskForm({ task, preset, onClose, onSave }: { task?: Task | null; preset?: TaskDraft; onClose: () => void; onSave: (values: TaskDraft) => Promise<void> }) {
+  const { forScope } = useTags();
+  // Categorias padrão, tags de Demandas criadas em Configurações e a categoria atual (se for de outra época).
+  const categoryOptions = [...new Set([...TASK_CATEGORIES, ...forScope('demandas').map(tag => tag.name), ...(task?.category ? [task.category] : [])])].map(value => ({ value, label: value }));
   const { clients, projects, teamOptions } = useLookups();
   const base = { ...preset, ...task };
   const [values, setValues] = useState({
@@ -55,7 +59,7 @@ export function TaskForm({ task, preset, onClose, onSave }: { task?: Task | null
         <TextField className="sm:col-span-2" label="Título *" value={values.title} onChange={event => set('title', event.target.value)} autoFocus />
         <SelectField label="Cliente" value={values.client_id} options={clientOptions} placeholder="Sem cliente" onChange={event => set('client_id', event.target.value)} />
         <SelectField label="Projeto" value={values.project_id} options={projectOptions} placeholder="Sem projeto" onChange={event => set('project_id', event.target.value)} />
-        <SelectField label="Categoria" value={values.category} options={TASK_CATEGORIES.map(value => ({ value, label: value }))} onChange={event => set('category', event.target.value)} />
+        <SelectField label="Categoria" value={values.category} options={categoryOptions} onChange={event => set('category', event.target.value)} />
         <SelectField label="Responsável" value={values.assigned_to} options={teamOptions} placeholder="Sem responsável" onChange={event => set('assigned_to', event.target.value)} />
         <SelectField label="Status" value={values.status} options={statusOptions} onChange={event => set('status', event.target.value)} />
         <SelectField label="Prioridade" value={values.priority} options={options(PRIORITY)} onChange={event => set('priority', event.target.value)} />

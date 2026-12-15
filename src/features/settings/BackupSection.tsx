@@ -1,6 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
 import { Download, Upload } from 'lucide-react';
-import { friendlyError, localClient, supabase } from '@/lib/supabase';
+import { friendlyError, localClient } from '@/lib/supabase';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useConfirm } from '@/components/ui/Confirm';
@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/Button';
 import { ErrorBanner } from '@/components/ui/Feedback';
 import { downloadBlob } from '@/utils/csv';
 import { importLegacy, normalize, validate, type ImportReport } from '@/services/legacyImport';
+import { downloadBackup } from '@/services/backup';
 
-const TABLES = ['clients', 'client_contracts', 'projects', 'project_deliverables', 'tasks', 'task_comments', 'events', 'leads', 'campaigns', 'campaign_costs', 'landing_pages', 'briefings', 'briefing_responses', 'approvals', 'transactions', 'team_members', 'finance_settings'];
 
 /** Importa o backup do sistema anterior e exporta um backup completo (só o que o seu perfil pode ler). */
 export function BackupSection() {
@@ -22,14 +22,8 @@ export function BackupSection() {
 
   const exportBackup = async () => {
     setProgress('Exportando');
-    const data: Record<string, unknown> = { exported_at: new Date().toISOString(), organization_id: orgId };
-    for (const table of TABLES) {
-      const { data: rows, error: failure } = await supabase.from(table).select('*').eq('organization_id', orgId).limit(20000);
-      if (!failure) data[table] = rows;
-    }
-    downloadBlob(`backup-bow-${new Date().toISOString().slice(0, 10)}.json`, new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-    setProgress('');
-    notify('Backup baixado');
+    try { await downloadBackup(orgId); notify('Backup baixado'); }
+    finally { setProgress(''); }
   };
 
   // Modo local: o arquivo .sqlite completo leva todos os dados para outro computador.

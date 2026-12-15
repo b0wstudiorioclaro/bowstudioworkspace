@@ -1,31 +1,33 @@
 import { useState } from 'react';
 import { Check, Plus } from 'lucide-react';
-import { SERVICES, serviceMeta } from '@/features/clients/meta';
+import { useServiceCatalog } from '@/features/clients/useServiceCatalog';
 import { cn } from '@/utils/format';
 
-/** Etiquetas coloridas dos serviços do cliente. */
+/** Etiquetas coloridas dos serviços do cliente (padrão ou tags criadas em Configurações). */
 export function ServiceTags({ services, max = 4 }: { services: string[]; max?: number }) {
+  const { meta } = useServiceCatalog();
   if (!services.length) return <small className="text-[var(--muted)]">Sem serviços cadastrados</small>;
   return (
     <span className="flex flex-wrap gap-1.5">
-      {services.slice(0, max).map(service => { const meta = serviceMeta(service); return <span key={service} className={`badge tone-${meta.tone} !text-[12px]`}><meta.icon size={12} aria-hidden />{meta.label}</span>; })}
+      {services.slice(0, max).map(service => { const item = meta(service); return <span key={service} className={`badge tone-${item.tone} !text-[12px]`}><item.icon size={12} aria-hidden />{item.label}</span>; })}
       {services.length > max && <span className="badge tone-neutral !text-[12px]">+{services.length - max}</span>}
     </span>
   );
 }
 
-/** Escolha dos serviços: categorias padrão em botões liga/desliga e um campo para serviços extras. */
+/** Escolha dos serviços: categorias padrão e tags em botões liga/desliga, mais um campo para serviços extras. */
 export function ServicePicker({ value, onChange }: { value: string[]; onChange: (value: string[]) => void }) {
+  const { catalog, meta } = useServiceCatalog();
   const [extra, setExtra] = useState('');
-  const has = (label: string) => value.some(item => serviceMeta(item).label === label);
-  const toggle = (label: string) => onChange(has(label) ? value.filter(item => serviceMeta(item).label !== label) : [...value, label]);
-  const custom = value.filter(item => !SERVICES.some(service => service.label === serviceMeta(item).label));
+  const has = (label: string) => value.some(item => meta(item).label === label);
+  const toggle = (label: string) => onChange(has(label) ? value.filter(item => meta(item).label !== label) : [...value, label]);
+  const custom = value.filter(item => !catalog.some(service => service.label === meta(item).label));
   const add = () => { const name = extra.trim(); if (name && !value.includes(name)) onChange([...value, name]); setExtra(''); };
   return (
     <fieldset className="grid gap-2">
       <legend className="mb-1 text-[13px] font-bold text-[var(--muted)]">Serviços contratados</legend>
       <div className="flex flex-wrap gap-2">
-        {SERVICES.map(service => {
+        {catalog.map(service => {
           const on = has(service.label);
           return (
             <button key={service.label} type="button" aria-pressed={on} onClick={() => toggle(service.label)}
