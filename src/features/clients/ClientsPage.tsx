@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/StatusBadge';
 import { contractState, isOpenStatus } from '@/utils/domain';
 import { cn, money } from '@/utils/format';
 import { CONTRACT } from '@/utils/labels';
-import type { Client, Project, Task } from '@/types';
+import type { Client, Project, Task, LandingPage } from '@/types';
 import { ClientForm } from '@/features/clients/ClientForm';
 import { CLIENT_STATUS, CLIENT_TYPE, whatsapp } from '@/features/clients/meta';
 import { useServiceCatalog } from '@/features/clients/useServiceCatalog';
@@ -25,6 +25,18 @@ export default function ClientsPage() {
   const clients = useRecords<Client>('clients', { order: { column: 'name', ascending: true } });
   const projects = useRecords<Project>('projects', { select: 'id, client_id, status, organization_id, created_at, archived_at' });
   const tasks = useRecords<Task>('tasks', { select: 'id, client_id, status, archived_at, organization_id, created_at' });
+  const pages = useRecords<LandingPage>('landing_pages', { enabled: can.view('landing'), select: 'id, name, client_id, project_id, organization_id, created_at' });
+  const byClient = useMemo(() => {
+    const owners = new Map(projects.rows.map(row => [row.id, row.client_id]));
+    const result = new Map<string, string[]>();
+    if (can.view('landing')) for (const page of pages.rows) {
+      const id = page.client_id || owners.get(page.project_id || '') || '';
+      const names = result.get(id) || [];
+      names.push(page.name);
+      result.set(id, names);
+    }
+    return result;
+  }, [pages.rows, projects.rows, can]);
   const contracts = useContracts();
   const [tab, setTab] = useState<Tab>('todos');
   const [service, setService] = useState('');
@@ -42,15 +54,15 @@ export default function ClientsPage() {
 
   const groups = useMemo(() => {
     const text = query.trim().toLowerCase();
-    const found = clients.rows.filter(row => (!text || `${row.name} ${row.company || ''} ${row.services.join(' ')}`.toLowerCase().includes(text))
-      && (!service || row.services.some(item => meta(item).label === service)));
+    const found = clients.rows.filter(row => (!text || `${row.name} ${row.company || ''} ${row.services.join(' ')} ${byClient.get(row.id)?.join(' ') || ''}`.toLowerCase().includes(text))
+      && (!service || row.services.some(item => meta(item).label === service) || (byClient.has(row.id) && meta('Landing Page').label === service)));
     return {
       todos: found.filter(row => row.status !== 'encerrado'),
       servico: found.filter(row => row.status !== 'encerrado' && row.category !== 'projeto'),
       projeto: found.filter(row => row.status !== 'encerrado' && row.category === 'projeto'),
       encerrados: found.filter(row => row.status === 'encerrado')
     };
-  }, [clients.rows, query, service, meta]);
+  }, [clients.rows, query, service, meta, byClient]);
   const list = groups[tab];
   const monthly = groups.servico.filter(row => row.status === 'ativo').reduce((sum, row) => sum + (Number(contracts[row.id]?.contract_value) || 0), 0);
 
@@ -87,6 +99,14 @@ export default function ClientsPage() {
       </div>
       {(tab === 'servico' || tab === 'todos') && can.finance && monthly > 0 && <p className="mb-3 text-[13px] text-[var(--muted)]">Mensalidades dos recorrentes ativos: <strong className="text-[var(--income)]">{money(monthly)}</strong></p>}
 
+      {can.view('landing') && pages.error && <ErrorBanner message={pages.error} onRetry={pages.reload} />}
+      {!projects.loading && !pages.loading && (tab === 'todos' || tab === 'projeto') && byClient.has('') && (
+        <div className="panel mb-4 grid gap-2">
+          <strong>Landing pages sem cliente</strong>
+          <p className="break-words">{byClient.get('')?.join(' · ')}</p>
+          <Link to="/landing-pages">{can.edit('landing') ? 'Editar e vincular em Landing Pages' : 'Ver landing pages'}</Link>
+        </div>
+      )}
       {clients.loading ? <Skeleton rows={4} /> : !list.length ? (
         <div className="panel"><EmptyState title={query ? 'Nada encontrado' : tab === 'encerrados' ? 'Nenhum cliente encerrado' : tab === 'todos' ? 'Nenhum cliente cadastrado' : `Nenhum cliente ${tab === 'servico' ? 'recorrente' : 'de projeto'}`}
           text={query || service ? 'Ajuste a busca ou o filtro de serviço.' : undefined}
@@ -111,6 +131,7 @@ export default function ClientsPage() {
                   <Badge tone={status.tone}><status.icon size={13} aria-hidden />{status.label}</Badge>
                 </div>
                 <ServiceTags services={client.services} />
+                {byClient.has(client.id) && <Link to="/landing-pages" className="relative z-10 min-w-0 truncate text-[13px] font-bold text-[var(--accent)]" title={byClient.get(client.id)?.join(' · ')}>LP · {byClient.get(client.id)?.join(' · ')}</Link>}
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[13px] text-[var(--muted)]">
                   <span className="inline-flex items-center gap-1.5"><FolderKanban size={14} aria-hidden />{count.projects} {count.projects === 1 ? 'projeto' : 'projetos'}</span>
                   <span className="inline-flex items-center gap-1.5"><ListTodo size={14} aria-hidden />{count.tasks} {count.tasks === 1 ? 'demanda aberta' : 'demandas abertas'}</span>

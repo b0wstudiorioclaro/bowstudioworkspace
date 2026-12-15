@@ -1,3 +1,9 @@
+import { quickClient } from '@/features/clients/quickClient';
+import { useAuth } from '@/contexts/AuthContext';
+import { Avatar } from '@/components/ui/Layout';
+import { isLocalMode } from '@/lib/supabase';
+import { uploadLogo } from '@/services/media';
+import { mediaFields, projectUrl, readMedia } from './media';
 import { useState, type FormEvent } from 'react';
 import { Check, Plus } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
@@ -23,13 +29,20 @@ interface Api {
 export function ProjectForm({ project, deliverables, categories, api, onClose }: {
   project: Project | null; deliverables: Deliverable[]; categories: string[]; api: Api; onClose: () => void;
 }) {
-  const { orgId } = useCurrentOrg();
+  const { orgId, can } = useCurrentOrg();
   const notify = useToast();
   const lookups = useLookups();
+  const { user } = useAuth();
+  const [media] = useState(() => readMedia(project));
+  const [link, setLink] = useState(media.link);
+  const [photo, setPhoto] = useState(media.photo);
+  const [uploading, setUploading] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [savedId, setSavedId] = useState(project?.id);
   const current = project ? deliverables.filter(item => item.project_id === project.id).sort((a, b) => a.position - b.position).map(item => item.title) : null;
   const [values, setValues] = useState({
     name: project?.name || '', client_id: project?.client_id || '', category: project?.category || '', status: project?.status || 'pendente',
-    priority: project?.priority || 'normal', start_date: project?.start_date || '', deadline: project?.deadline || '', description: project?.description || ''
+    priority: project?.priority || 'normal', start_date: project?.start_date || '', deadline: project?.deadline || '', description: media.notes
   });
   // Projeto novo: todas as etapas marcadas; desmarque as que este cliente não vai ter.
   const [stages, setStages] = useState<string[]>(current ?? [...PROJECT_STAGES]);
@@ -52,6 +65,7 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
   };
 
   const clientOptions = lookups.clients.filter(client => client.status !== 'encerrado' || client.id === project?.client_id).map(client => ({ value: client.id, label: client.name }));
+  if (can.editClients) clientOptions.unshift({ value: 'new', label: '+ Pré-cadastrar cliente' });
   const categoryOptions = [...new Set([...categories, ...(project?.category ? [project.category] : [])])].map(value => ({ value, label: value }));
 
   const submit = async (event: FormEvent) => {
@@ -59,15 +73,24 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
     setError('');
     if (!values.name.trim()) { setError('Informe o nome do projeto.'); return; }
     if (values.deadline && values.start_date && values.deadline < values.start_date) { setError('A entrega precisa ser igual ou posterior ao início.'); return; }
+    if (saving || uploading) return;
+    let url: string;
+    try { url = projectUrl(link); } catch { setError('Informe um link válido, como https://exemplo.com.'); return; }
     setSaving(true);
     try {
+      let clientId = values.client_id;
+      if (clientId === 'new') {
+        if (!can.editClients) throw new Error('Sem permissão para cadastrar clientes.');
+        clientId = await quickClient(orgId, newName);
+        set('client_id', clientId);
+      }
       const row = {
-        name: values.name.trim(), client_id: values.client_id || null, category: values.category || null, status: values.status as Project['status'],
-        priority: values.priority as Project['priority'], start_date: values.start_date || null, deadline: values.deadline || null, description: values.description.trim() || null
+        name: values.name.trim(), client_id: clientId || null, category: values.category || null, status: values.status as Project['status'],
+        priority: values.priority as Project['priority'], start_date: values.start_date || null, deadline: values.deadline || null, ...mediaFields(isLocalMode, values.description, url, photo)
       };
-      let id = project?.id;
-      if (project) await api.update(project.id, row);
-      else id = (await api.insert(row)).id;
+      let id = savedId;
+      if (id) await api.update(id, row);
+      else { id = (await api.insert(row)).id; setSavedId(id); }
       if (id) await syncStages(orgId, id, stages, deliverables);
       notify(project ? 'Projeto atualizado' : 'Projeto cadastrado');
       onClose();
@@ -77,12 +100,37 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
 
   return (
     <Dialog open drawer title={project ? 'Editar projeto' : 'Novo projeto'} onClose={onClose}
-      footer={<>{error && <p role="alert" className="mr-auto text-[var(--red)]">{error}</p>}<Button onClick={onClose}>Cancelar</Button><Button variant="primary" type="submit" form="project-form" loading={saving}>Salvar</Button></>}>
+      footer={<>{error && <p role="alert" className="mr-auto text-[var(--red)]">{error}</p>}<Button onClick={onClose}>Cancelar</Button><Button variant="primary" type="submit" form="project-form" loading={saving} disabled={uploading}>Salvar</Button></>}>
       <form id="project-form" noValidate onSubmit={submit} className="grid gap-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <TextField label="Nome do projeto" required className="sm:col-span-2" value={values.name} onChange={event => set('name', event.target.value)} />
           <SelectField label="Cliente" placeholder="Sem cliente" options={clientOptions} value={values.client_id} onChange={event => set('client_id', event.target.value)} />
           <SelectField label="Categoria" placeholder="Sem categoria" options={categoryOptions} value={values.category} onChange={event => set('category', event.target.value)} />
+          {values.client_id === 'new' && <TextField className="sm:col-span-2" label="Nome do novo cliente" required value={newName} onChange={event => setNewName(event.target.value)} hint="Salvo em Clientes como projeto pontual. Se o nome já existir, usaremos o cadastro ativo." />}
+          <TextField className="sm:col-span-2" label="Link do projeto" value={link} placeholder="https://" onChange={event => setLink(event.target.value)} />
+          <div className="flex items-center gap-3 sm:col-span-2">
+            <Avatar square size={64} name={values.name || '?'} src={photo || lookups.client(values.client_id)?.logo_url} />
+            <div className="grid gap-1">
+              <span className="text-sm font-bold">Foto do projeto</span>
+              <div className="flex flex-wrap gap-2">
+                <label className="btn btn-ghost cursor-pointer focus-within:ring-2">
+                  {uploading ? 'Enviando…' : photo ? 'Trocar foto' : 'Enviar foto'}
+                  <input type="file" className="sr-only" disabled={saving || uploading} accept="image/jpeg,image/png,image/webp,image/gif" onChange={async event => {
+                    const file = event.target.files?.[0];
+                    event.target.value = '';
+                    if (!file || !user) return;
+                    setUploading(true);
+                    setError('');
+                    try { setPhoto(await uploadLogo(file, user.id)); }
+                    catch (failure) { setError((failure as Error).message); }
+                    finally { setUploading(false); }
+                  }} />
+                </label>
+                {photo && <Button type="button" variant="ghost" onClick={() => setPhoto('')}>Remover foto</Button>}
+              </div>
+              {!photo && <small>Usa a foto do cliente quando disponível.</small>}
+            </div>
+          </div>
           <SelectField label="Status" options={WORK_STATUSES.map(value => ({ value, label: STATUS[value].label }))} value={values.status} onChange={event => set('status', event.target.value)} />
           <SelectField label="Prioridade" options={options(PRIORITY)} value={values.priority} onChange={event => set('priority', event.target.value)} />
           <TextField label="Início" type="date" value={values.start_date} onChange={event => set('start_date', event.target.value)} />

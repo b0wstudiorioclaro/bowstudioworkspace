@@ -25,7 +25,7 @@ export interface ResourceConfig<T> {
   canDelete: boolean;
   deleteImpact?: string;
   /** Ajusta os valores antes de gravar (ex.: listas, campos derivados). */
-  prepare?: (values: Record<string, unknown>) => Record<string, unknown>;
+  prepare?: (values: Record<string, unknown>) => Record<string, unknown> | Promise<Record<string, unknown>>;
   toolbar?: ReactNode;
   empty?: string;
   /** Divide a lista em quadros (ex.: clientes ativos e encerrados). Sem grupos, um quadro só. */
@@ -104,7 +104,7 @@ export function ResourcePage<T extends { id: string }>({ config }: { config: Res
         <RecordForm key={editing?.id || 'new'} open title={editing ? `Editar ${config.entity}` : `Novo ${config.entity}`} fields={config.fields} initial={editing as Record<string, unknown> | null}
           onClose={() => setEditing(undefined)}
           onSubmit={async values => {
-            const prepared = config.prepare ? config.prepare(values) : values;
+            const prepared = config.prepare ? await config.prepare(values) : values;
             if (editing) await update(editing.id, prepared as Partial<T>); else await insert(prepared as Partial<T>);
             notify(editing ? 'Alterações salvas' : `${config.entity[0].toUpperCase()}${config.entity.slice(1)} cadastrado`);
           }} />

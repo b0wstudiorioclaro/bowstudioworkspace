@@ -50,8 +50,8 @@ export function Avatar({ name, src, size = 32, square = false }: { name: string;
   return (
     <span aria-hidden className={cn('inline-grid shrink-0 place-items-center overflow-hidden border font-bold',
       square ? 'rounded-[28%] border-[var(--outline)] bg-[var(--surface-2)] text-[var(--ink)]' : 'rounded-full border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)]',
-      )} style={{ width: size, height: size, fontSize: size * 0.36 }}>
-      {src ? <img src={src} alt="" loading="lazy" className={cn('size-full', square ? 'object-contain p-[8%]' : 'object-cover')} /> : initials(name)}
+      )} style={{ width: square ? `clamp(${size * 0.8}px, 14vw, ${size}px)` : size, aspectRatio: '1 / 1', height: 'auto', position: 'relative', fontSize: size * 0.36 }}>
+      {src ? <img src={src} alt="" loading="lazy" className="absolute inset-0 size-full object-cover object-center" /> : initials(name)}
     </span>
   );
 }

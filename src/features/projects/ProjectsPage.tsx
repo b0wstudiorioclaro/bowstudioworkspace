@@ -1,5 +1,6 @@
+import { readMedia } from './media';
 import { useMemo, useState } from 'react';
-import { CheckCircle2, ChevronDown, Circle, CircleDot, ListChecks, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ExternalLink, CheckCircle2, ChevronDown, Circle, CircleDot, ListChecks, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useLookups } from '@/hooks/useLookups';
@@ -7,7 +8,7 @@ import { useRecords } from '@/hooks/useRecords';
 import { useConfirm } from '@/components/ui/Confirm';
 import { Button } from '@/components/ui/Button';
 import { EmptyState, ErrorBanner, Skeleton } from '@/components/ui/Feedback';
-import { PageHeader, Panel } from '@/components/ui/Layout';
+import { Avatar, PageHeader, Panel } from '@/components/ui/Layout';
 import { Badge, StatusBadge } from '@/components/ui/StatusBadge';
 import { projectHealth, projectProgress, type Health } from '@/utils/domain';
 import { cn, date } from '@/utils/format';
@@ -112,6 +113,7 @@ export default function ProjectsPage() {
                   const progress = projectProgress(project, tasks.rows, deliverables.rows);
                   const health = HEALTH[projectHealth(project, progress.percent)];
                   const expanded = open.includes(project.id);
+                  const media = readMedia(project);
                   const panelId = `etapas-${project.id}`;
                   return (
                     <li key={project.id} className={cn('rounded-2xl border bg-[var(--surface-1)] transition-colors', expanded ? 'border-[var(--line-strong)]' : 'border-[var(--outline)] hover:border-[var(--line-strong)]')}>
@@ -120,6 +122,7 @@ export default function ProjectsPage() {
                           className="grid min-w-0 flex-1 items-center gap-x-5 gap-y-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--brand)] lg:grid-cols-[minmax(0,1.5fr)_auto_minmax(180px,1fr)_auto]">
                           <span className="flex min-w-0 items-center gap-2.5">
                             <ChevronDown size={18} aria-hidden className={cn('shrink-0 text-[var(--muted)] transition-transform duration-200 motion-reduce:transition-none', !expanded && '-rotate-90')} />
+                            <Avatar square size={46} name={project.name} src={media.photo || lookups.client(project.client_id)?.logo_url} />
                             <span className="grid min-w-0 gap-1">
                               <strong className="truncate text-[15px]">{project.name}</strong>
                               <span className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-[var(--muted)]">
@@ -140,12 +143,15 @@ export default function ProjectsPage() {
                           </span>
                           <span className="pl-7 text-[13px] whitespace-nowrap text-[var(--muted)] lg:pl-0 lg:text-right">Entrega <b className="text-[var(--ink)]">{date(project.deadline)}</b></span>
                         </button>
+                        <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
+                        {media.link && <a href={media.link} target="_blank" rel="noopener noreferrer" className="btn btn-ghost" aria-label={`Abrir projeto ${project.name}`}><ExternalLink size={16} aria-hidden /><span className="hidden xl:inline">Abrir</span></a>}
                         {can.manage && (
                           <span className="flex shrink-0 gap-1">
                             <Button variant="ghost" iconOnly label={`Editar ${project.name}`} icon={<Pencil size={16} />} onClick={() => setEditing(project)} />
                             <Button variant="ghost" iconOnly label={`Excluir ${project.name}`} icon={<Trash2 size={16} />} onClick={() => void destroy(project)} />
                           </span>
                         )}
+                        </div>
                       </div>
 
                       <div id={panelId} hidden={!expanded} className="border-t border-[var(--line)] px-3 pt-3 pb-4 sm:px-4">
@@ -183,10 +189,10 @@ export default function ProjectsPage() {
                             <Button variant="primary" className="ml-auto" onClick={() => void finish(project)}>Concluir projeto</Button>
                           </div>
                         )}
-                        {project.description && (
+                        {media.notes && (
                           <div className="mt-4 grid gap-1">
                             <h3 className="text-[13px] font-bold text-[var(--muted)]">Observações</h3>
-                            <p className="text-[14px] leading-relaxed whitespace-pre-line text-pretty">{project.description}</p>
+                            <p className="text-[14px] leading-relaxed whitespace-pre-line text-pretty">{media.notes}</p>
                           </div>
                         )}
                       </div>
