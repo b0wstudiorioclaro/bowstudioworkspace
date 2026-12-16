@@ -6,7 +6,7 @@
  */
 const KEY = 'bow-last-active';
 const IDLE_MS = 30 * 60 * 1000;
-const KEEP = /^\/(b|convite|redefinir-senha|recuperar-senha|criar-conta|login|clientes\/[^/]+|briefings\/[^/]+)(\/|$)/;
+const KEEP = /^\/(b|p|propostas|convite|redefinir-senha|recuperar-senha|criar-conta|login|clientes\/[^/]+|briefings\/[^/]+)(\/|$)/;
 
 export function setupStartPage() {
   try {

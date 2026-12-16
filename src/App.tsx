@@ -31,6 +31,7 @@ const ApprovalsPage = lazy(() => import('@/features/approvals/ApprovalsPage'));
 const SocialPage = lazy(() => import('@/features/social/SocialPage'));
 const TrafficPage = lazy(() => import('@/features/traffic/TrafficPage'));
 const LandingPagesPage = lazy(() => import('@/features/landing/LandingPagesPage'));
+const Proposals = lazy(() => import('@/features/proposals/Proposals'));
 const CrmPage = lazy(() => import('@/features/crm/CrmPage'));
 const FinancePage = lazy(() => import('@/features/finance/FinancePage'));
 const ReportsPage = lazy(() => import('@/features/finance/ReportsPage'));
@@ -78,6 +79,7 @@ function AppRoutes() {
     <Suspense fallback={<Loading />}>
       <RecoveryRedirect />
       <Routes>
+        <Route path="/p/:slug/:token" element={<Proposals publicView />} />
         <Route path="/b/:token" element={<PublicBriefingPage />} />
         <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
         <Route path="/criar-conta" element={<PublicOnly><SignupPage /></PublicOnly>} />
@@ -98,6 +100,7 @@ function AppRoutes() {
           <Route path="social" element={<Allow when={routeRule('/social')}><SocialPage /></Allow>} />
           <Route path="trafego" element={<Allow when={routeRule('/trafego')}><TrafficPage /></Allow>} />
           <Route path="landing-pages" element={<Allow when={routeRule('/landing-pages')}><LandingPagesPage /></Allow>} />
+          <Route path="propostas" element={<Allow when={routeRule('/propostas')}><Proposals /></Allow>} />
           <Route path="crm" element={<Allow when={routeRule('/crm')}><CrmPage /></Allow>} />
           <Route path="financeiro" element={<Allow when={routeRule('/financeiro')}><FinancePage /></Allow>} />
           <Route path="relatorios" element={<Allow when={routeRule('/relatorios')}><ReportsPage /></Allow>} />

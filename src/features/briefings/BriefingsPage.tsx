@@ -38,7 +38,7 @@ export default function BriefingsPage() {
   const [creating, setCreating] = useState<BriefingType[] | null>(null);
   const [sharing, setSharing] = useState<Briefing | null>(null);
   const [query, setQuery] = useState('');
-  const rows = useMemo(() => briefings.rows.filter(row => `${row.title} ${row.client_name}`.toLowerCase().includes(query.toLowerCase())), [briefings.rows, query]);
+  const rows = useMemo(() => briefings.rows.filter(row => !row.message?.startsWith('BOWDECK1:') && `${row.title} ${row.client_name}`.toLowerCase().includes(query.toLowerCase())), [briefings.rows, query]);
 
   const remove = async (row: Briefing) => {
     if (!await confirm({ title: 'Excluir briefing?', message: `“${row.title}” será excluído com as respostas. O link deixa de funcionar. Projetos e demandas criados a partir dele continuam.` })) return;

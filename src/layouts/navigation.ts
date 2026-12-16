@@ -26,6 +26,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/social', label: 'Social Media', icon: Image, allowed: area('social') },
     { to: '/trafego', label: 'Tráfego Pago', icon: Target, allowed: areaOrClient('trafego') },
     { to: '/landing-pages', label: 'Landing Pages', icon: Globe, allowed: areaOrClient('landing') },
+    { to: '/propostas', label: 'Propostas', icon: FileCheck2, allowed: area('briefings') },
     { to: '/crm', label: 'CRM Comercial', icon: Briefcase, allowed: area('crm') }
   ] },
   { label: 'Financeiro', items: [
