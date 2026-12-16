@@ -121,7 +121,7 @@ html:has(.bwDeck),body:has(.bwDeck){overflow:hidden;overscroll-behavior:none}
 .bwDeck nav{max-width:100%;flex-wrap:wrap;justify-content:center;overflow:visible;border-radius:24px}
 .bwDeck.bwDeck footer{padding:12px 0 max(14px,env(safe-area-inset-bottom))}
 .bwDeck footer>button:first-child,.bwDeck footer>button:last-child{display:none}
-.bwDeck .sheet[data-layout] h1{font-size:clamp(34px,min(5.65vw,10vh),116px);letter-spacing:-.035em}
+.bwDeck .sheet[data-layout] h1{font-size:clamp(34px,min(5.65vw,10vh),116px);letter-spacing:-.014em}
 .bwDeck .sheet[data-layout] .tiles{margin-top:clamp(16px,4vh,58px)}
 .bwDeck :is([data-layout=steps],[data-layout=deliver],[data-layout=extras],[data-layout=price],[data-layout=gallery]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,31%);align-items:end}
 .bwDeck .sheet>:is(.tiles,.art,.recap,.portraits,small){grid-column:1/-1}
@@ -182,7 +182,7 @@ html:has(.bwDeck),body:has(.bwDeck){overflow:hidden;overscroll-behavior:none}
 .bwDeck [data-layout=extras] article p{margin-bottom:18px}
 .bwDeck [data-layout=extras] .tag{margin-top:auto}
 .bwDeck [data-layout=team]{display:grid;grid-template-columns:56% minmax(0,1fr);column-gap:4vw;align-content:center}
-.bwDeck [data-layout=team]>small{grid-column:2;align-self:end}
+.bwDeck .sheet[data-layout=team]>small{grid-column:2;align-self:end}
 .bwDeck [data-layout=team] .hero{grid-column:2;align-self:center}
 .bwDeck .sheet[data-layout=team] h1{font-size:5vw}
 .bwDeck [data-layout=team] .intro{grid-column:2;max-width:43ch;font-size:clamp(15px,1.24vw,24px);line-height:1.5;opacity:.8}
@@ -256,3 +256,13 @@ html:has(.bwDeck),body:has(.bwDeck){overflow:hidden;overscroll-behavior:none}
 .bwDeck .sheet article h2{font-size:17px}
 .bwDeck [data-layout=deliver] article h2{font-size:13px}
 }
+@media(min-width:951px){
+.bwDeck .sheet[data-layout=team]>small{grid-area:1/2;align-self:end}
+.bwDeck .sheet[data-layout=team] .hero{grid-area:2/2}
+.bwDeck .sheet[data-layout=team] .intro{grid-area:3/2;align-self:start;margin-top:12px}
+.bwDeck .sheet[data-layout=team]{grid-template-rows:1fr auto 1fr}
+}
+.bwDeck .lane{container-type:inline-size}
+.bwDeck .bar{display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--bgDeck);font-size:11px;white-space:nowrap}
+.bwDeck .bar.focus{color:white}
+@media(max-width:950px){.bwDeck .bar{font-size:0}}

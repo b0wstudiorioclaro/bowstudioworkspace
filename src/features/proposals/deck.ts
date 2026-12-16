@@ -18,7 +18,7 @@ export function model(){
  {label:'Conceito',layout:'idea',title:'Marca',body:'Queremos que as pessoas reconheçam a {empresa} antes mesmo de ler o nome.',items:[['Uma cor na vitrine, o jeito de escrever uma legenda e o ritmo de um vídeo contam a mesma história.','']]},
  {label:'Metodologia',layout:'method',title:'Nossa metodologia',body:'',items:[['Estratégia','Mercado\nPúblico\nConcorrência\nPosicionamento','Partimos de quem compra e do que motiva a escolha.'],['Expressão','Tom de voz\nIdentidade visual\nConteúdo','Damos forma à personalidade da marca.'],['Presença','Redes sociais\nCampanhas\nPonto de venda','Levamos essa identidade para o dia a dia.']]},
  {label:'Processo',menu:'Etapas',layout:'steps',title:'Etapas',body:'Da primeira conversa ao lançamento.',items:[['Imersão','Reunimos referências e ouvimos a equipe.',''],['Pesquisa','Analisamos o público e o mercado.',''],['Estratégia','Definimos posicionamento e mensagens.',''],['Direção criativa','Apresentamos referências de estilo, cor e fotografia.',''],['Identidade visual','Desenvolvemos a marca e suas variações.',''],['Aplicações','Criamos as primeiras peças para as redes sociais.',''],['Entrega','Organizamos o guia e os arquivos finais.','']]},
- {label:'Cronograma',layout:'schedule',title:'Cronograma',body:'Alinhamos o início de cada fase com a equipe da {empresa}.',items:[]},
+ {label:'Cronograma',layout:'schedule',title:'Cronograma',body:'Alinhamos o início de cada fase com vocês.',items:[]},
  {label:'Escopo',menu:'Entregáveis',layout:'deliver',title:'Entregáveis',body:'Identidade visual e conteúdo para redes sociais.',items:['Diagnóstico da marca','Análise da concorrência','Perfil do público','Posicionamento','Direção de arte','Tom de voz','Logotipo principal','Versões do logotipo','Paleta de cores','Tipografia','Elementos gráficos','Aplicações da marca','Modelos para o feed','Modelos para stories','Guia de marca','Arquivos finais'].map(t=>[t,''])},
  {label:'Investimento',menu:'Investimento',layout:'price',title:'A combinar',body:'Identidade visual e aplicações para o lançamento da marca nos canais digitais.',items:[['À vista','A combinar'],['Parcelamento','A combinar'],['Validade','A combinar']]},
  {label:'Serviços adicionais',layout:'extras',title:'Bow Plus',body:'Serviços opcionais, com orçamento separado.',items:[['Landing page','Uma página para apresentar sua oferta e receber contatos.'],['Tráfego pago','Campanhas para alcançar novos públicos.'],['Vídeo e motion','Roteiro, edição e animação para a sua campanha.'],['Rádio indoor','Chamadas e vinhetas para a loja.']]},
@@ -206,7 +206,7 @@ export function present(root:HTMLElement,p:Proposal,logo:string,initial=0,close?
      el('small',text,'','Etapa '+num(j+1))
      el('b',text,'',title)
      const lane=el('div',row,'lane')
-     const bar=el('div',lane,'bar')
+     const bar=el("div",lane,"bar",total&&duration/sum>=.075?duration+(duration===1?" dia":" dias"):"")
      bar.style.marginLeft=100*offset/sum+'%'
      bar.style.width=100*duration/sum+'%'
      bar.style.animationDelay=j*55+'ms'
