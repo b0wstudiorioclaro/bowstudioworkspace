@@ -8,7 +8,7 @@ import {useRecords} from '@/hooks/useRecords'
 import {useLookups} from '@/hooks/useLookups'
 import type {Briefing} from '@/types'
 import logo from '@/assets/logos/logotipo-bow.svg'
-import {model,pack,unpack,prefix,slugify,present,services,safe,contact,type Proposal,type Slide} from './deck'
+import {chapters,layouts,model,pack,unpack,prefix,slugify,present,services,safe,contact,type Proposal,type Slide} from './deck'
 import './deck.css'
 
 function Viewer({p,start=0,close}:{p:Proposal,start?:number,close?:()=>void}){
@@ -96,6 +96,8 @@ function Editor(){
  {!isLocalMode&&<button onClick={async()=>{if(confirm('Retirar do ar e salvar uma cópia local como rascunho?'))try{save([...drafts,{id:crypto.randomUUID(),p:await unpack(r.message!.slice(prefix.length))}]);await records.remove(r.id)}catch(e){say((e as Error).message)}}}>Retirar do ar</button>}</>}
  </div>)}</section>
  const p=edit.p,s=p.slides[i]
+ const groups=chapters(p.slides)
+ const current=groups.filter(g=>g.i<=i).at(-1)
  const change=(patch:Partial<Proposal>)=>setEdit({...edit,p:{...p,...patch}})
  const update=(patch:Partial<Slide>)=>change({slides:p.slides.map((x,j)=>j===i?{...x,...patch}:x)})
  function move(to:number){const a=[...p.slides];a.splice(i,1);a.splice(to,0,s);change({slides:a});go(to)}
@@ -113,10 +115,14 @@ function Editor(){
  <p>#/p/{slugify(p.slug||p.company)}/…</p>
  <div className="bwBar"><label>Cor<input type="color" value={p.accent} onChange={e=>change({accent:e.target.value})}/></label><button onClick={()=>change({light:!p.light})}>Tema {p.light?'claro':'escuro'}</button></div>
  <div className="bwTabs">{p.slides.map((x,j)=><button key={j} className={j===i?'hot':''} onClick={()=>go(j)}>{j+1} · {x.label}</button>)}
- <button onClick={()=>{change({slides:[...p.slides,{label:'Nova seção',title:'',body:'',items:[]}]});go(p.slides.length)}}>＋ Tela</button></div>
+ <button onClick={()=>{const a=[...p.slides];a.splice(i+1,0,{label:'Nova tela',title:'',body:'',items:[]});change({slides:a});go(i+1)}}>＋ Tela após a atual</button></div>
  </div><div className="blockBow" key={i}>
  <div className="bwBar"><strong>Tela {i+1}</strong>{i>0&&<><button disabled={i===1} onClick={()=>move(i-1)}>↑</button><button disabled={i===p.slides.length-1} onClick={()=>move(i+1)}>↓</button><button onClick={()=>{if(confirm('Remover tela?')){change({slides:p.slides.filter(x=>x!==s)});go(i-1)}}}>Remover</button></>}<button onClick={()=>show(i)}>Visualizar ↗</button></div>
- {field('Nome no menu',s.label,v=>update({label:v}))}
+ {field('Nome da tela',s.label,v=>update({label:v}))}
+ {field('Atalho no rodapé',s.menu??(groups.find(g=>g.i===i)?.label||''),v=>change({slides:p.slides.map((x,j)=>({...x,menu:j===i?v:groups.find(g=>g.i===j)?.label||''}))}))}
+ <p>{i?'Deixe vazio para continuar no tema anterior.':'A capa inicia o primeiro tema. Sem nome, o atalho será Proposta.'} Tema atual · {current?.label}</p>
+ {!!i&&<label>Formato da tela<select value={s.layout||'grid'} onChange={e=>update({layout:e.target.value})}>{layouts.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
+ <button aria-pressed={!!s.inverse} onClick={()=>update({inverse:!s.inverse})}>{s.inverse?'Usar tema principal':'Inverter cores nesta tela'}</button>
  {field('Título',s.title,v=>update({title:v}),true)}
  {field(i?'Texto':'Legenda da empresa',s.body,v=>update({body:v}),true)}
  <p>Use {'{empresa}'} para inserir o nome do cliente.</p>
