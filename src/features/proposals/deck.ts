@@ -153,9 +153,88 @@ export function present(root:HTMLElement,p:Proposal,logo:string,initial=0,close?
    if(swiped&&!visible){swiped=false;return}
    draw(index+(back(e.clientX)?-1:1))
  },opts)
+
+ let exitLayer:HTMLElement|undefined
+ let incoming:Animation|undefined
+ let countFrame=0
+ const slideEase='cubic-bezier(.77,0,.18,1)'
+ function leave(direction:number){
+   cancelAnimationFrame(countFrame)
+   exitLayer?.remove()
+   incoming?.cancel()
+   const old=main.firstElementChild
+   if(!old||reduced.matches)return false
+   old.querySelectorAll<HTMLElement>('.bwCount').forEach(el=>{el.textContent=el.dataset.final||''})
+   const box=main.getBoundingClientRect()
+   const layer=el('div',root,'bwPrevious')
+   layer.inert=true
+   layer.setAttribute('aria-hidden','true')
+   Object.assign(layer.style,{left:box.left+'px',top:box.top+'px',width:box.width+'px',height:box.height+'px'})
+   const scroll=main.scrollTop
+   layer.append(old)
+   layer.scrollTop=scroll
+   const motion=layer.animate([{transform:'translateX(0)'},{transform:'translateX('+(-direction*100)+'vw)'}],{duration:1150,easing:slideEase,fill:'forwards'})
+   motion.onfinish=()=>layer.remove()
+   exitLayer=layer
+   return true
+ }
+ function reveal(wrap:HTMLElement,dir:number,changing:boolean){
+   if(reduced.matches||!wrap.querySelectorAll)return
+   if(changing){
+     incoming=main.animate([{transform:'translateX('+dir*100+'vw)'},{transform:'translateX(0)'}],{duration:1150,easing:slideEase})
+   }
+   const start=changing?510:0
+   const stagger=(selector:string,delay:number,gap:number)=>{
+     wrap.querySelectorAll<HTMLElement>(selector).forEach((node,n)=>{
+       node.style.animationDelay=(start+delay+Math.min(n,16)*gap)+'ms'
+     })
+   }
+   stagger('h1>span',0,60)
+   stagger('.intro,.recipient',180,0)
+   stagger('.bwHint,.recap,.duration,.signature,.sheet>a',280,80)
+   stagger('article',wrap.dataset.layout==='price'?400:160,100)
+   stagger('.phase',100,80)
+   stagger('.bar',250,85)
+   stagger('.circles span',290,65)
+   stagger('figure',100,120)
+   stagger('.teamMark,.sheet>small,h1>i',65,60)
+   const counters:Array<()=>boolean>=[]
+   function count(node:HTMLElement,amount:number,precision:number,delay:number,format:(n:number)=>string){
+     const target=node.textContent||''
+     const since=performance.now()+start+delay
+     node.setAttribute('aria-label',target)
+     node.dataset.final=target
+     node.classList.add('bwCount')
+     const digits=el('bdi',node,'')
+     node.replaceChildren(digits)
+     const scale=10**precision
+     counters.push(()=>{
+       const progress=Math.min(1,Math.max(0,(performance.now()-since)/1450))
+       const value=Math.round(amount*(1-(1-progress)**4)*scale)/scale
+       digits.textContent=progress===1?target:format(value)
+       return progress<1
+     })
+   }
+   const days=wrap.querySelector<HTMLElement>('.duration b')
+   if(days)count(days,Number(days.textContent),0,420,String)
+   const price=wrap.querySelector<HTMLElement>('h1>span:only-child')
+   const match=price?.textContent?.match(/^(R\$\s*)(\d{1,3}(?:\.\d{3})+|\d+)(,\d{2})?$/)
+   if(wrap.dataset.layout==='price'&&price&&match){
+     const precision=match[3]?2:0
+     const money=new Intl.NumberFormat('pt-BR',{minimumFractionDigits:precision,maximumFractionDigits:precision})
+     const amount=Number(match[2].replaceAll('.','')+(match[3]||'').replace(',','.'))
+     if(Number.isSafeInteger(Math.round(amount*100)))count(price,amount,precision,120,v=>match[1]+money.format(v))
+   }
+   function tick(){
+     if(counters.map(run=>run()).some(Boolean))countFrame=requestAnimationFrame(tick)
+   }
+   tick()
+ }
  function draw(i:number){
    if(i<0||i>=p.slides.length||(main.childElementCount&&i===index))return
 
+   const direction=i>index?1:-1
+   const changing=leave(direction)
    index=i
    const slide=p.slides[index],last=index===p.slides.length-1
    paint()
@@ -182,7 +261,12 @@ export function present(root:HTMLElement,p:Proposal,logo:string,initial=0,close?
  if(index&&!['steps','schedule','deliver','gallery','end'].includes(slide.layout||''))el('small',wrap,'',slide.label)
  const hero=el('div',wrap,'hero')
  const title=el('h1',hero)
- slide.title.split('\n').forEach((line,n)=>{el('span',title,'',line).style.animationDelay=n*80+'ms'})
+ if(slide.layout==='team'){
+   const mark=el('img',title,'teamMark') as HTMLImageElement
+   mark.src=new URL('propostas/simbolo-bow.svg',document.baseURI).href
+   mark.alt='Bow Studio'
+   mark.draggable=false
+ }else slide.title.split('\n').forEach((line,n)=>{el('span',title,'',line).style.animationDelay=n*80+'ms'})
  if(!index){const to=el('div',hero,'recipient');el('small',to,'',slide.body);el('strong',to,'',p.company)}
  else if(slide.body)el('p',wrap,'intro',slide.body)
  if(safe(slide.image)){const img=el('img',wrap,'art') as HTMLImageElement;img.referrerPolicy='no-referrer';img.src=slide.image!;img.alt=slide.label}
@@ -236,6 +320,11 @@ export function present(root:HTMLElement,p:Proposal,logo:string,initial=0,close?
      if(safe(url)||file)img.src=safe(url)?url:new URL('propostas/'+file+'.webp',document.baseURI).href
      else img.hidden=true
      img.onerror=()=>{img.hidden=true}
+     if(!team&&contact(slide.link)){
+       const hit=el('a',figure,'portfolioHit') as HTMLAnchorElement
+       hit.href=slide.link!;hit.target='_blank';hit.rel='noopener noreferrer'
+       hit.setAttribute('aria-label',person+' · '+(slide.cta||'Portfólio'))
+     }
      const caption=el('figcaption',figure,'',person)
      if(role)el('span',caption,'',role)
    })
@@ -270,6 +359,7 @@ export function present(root:HTMLElement,p:Proposal,logo:string,initial=0,close?
  }
 
  if(!index)el('div',wrap,'bwHint','Clique ou aperte espaço →')
+ reveal(wrap,direction,changing)
  }
  window.addEventListener('keydown',e=>{
    if(e.key==='Escape')close?.()
@@ -281,5 +371,5 @@ export function present(root:HTMLElement,p:Proposal,logo:string,initial=0,close?
    }
  },opts)
  draw(initial)
- return ()=>{events.abort();hide()}
+ return ()=>{events.abort();hide();cancelAnimationFrame(countFrame);incoming?.cancel();exitLayer?.remove()}
 }

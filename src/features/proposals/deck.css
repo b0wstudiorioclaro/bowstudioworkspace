@@ -266,3 +266,36 @@ html:has(.bwDeck),body:has(.bwDeck){overflow:hidden;overscroll-behavior:none}
 .bwDeck .bar{display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--bgDeck);font-size:11px;white-space:nowrap}
 .bwDeck .bar.focus{color:white}
 @media(max-width:950px){.bwDeck .bar{font-size:0}}
+
+/* The frame stays still. Only the two clipped pages move. */
+.bwDeck .bwPrevious{position:fixed;display:flex;flex-direction:column;overflow:hidden;pointer-events:none;animation:bwLeave 1.15s both}
+.bwDeck .bwPrevious .sheet *{animation:none!important}
+.bwDeck .bwPrevious .sheet{margin-block:auto}
+.bwDeck .sheet h1>span{animation:bwLift 1s cubic-bezier(.2,.75,.1,1) backwards}
+.bwDeck .sheet :is(.intro,.recipient,.bwHint,.duration,.recap,.signature,.phase,article),.bwDeck .sheet>:is(a,small){animation:bwRise 1.05s cubic-bezier(.2,.75,.1,1) backwards}
+.bwDeck .circles span,.bwDeck .sheet h1>i{animation:bwPop .85s cubic-bezier(.2,.75,.1,1) backwards}
+.bwDeck .sheet figure,.bwDeck .teamMark,.bwDeck .sheet .art{animation:bwUnveil 1.3s cubic-bezier(.2,.75,.1,1) backwards}
+.bwDeck .sheet .bar{animation-duration:1.1s}
+.bwDeck [data-layout=steps] article{position:relative;border-top-color:transparent}
+.bwDeck [data-layout=steps] article:before{content:"";position:absolute;inset:0 0 auto;height:1px;background:var(--accent);transform-origin:left;animation:bwGrow 1s cubic-bezier(.2,.75,.1,1) backwards;animation-delay:inherit}
+.bwDeck .sheet .bwCount{display:inline-grid;grid-template-columns:auto;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bwDeck .bwCount:before,.bwDeck .bwCount bdi{grid-area:1/1}
+.bwDeck .bwCount:before{content:attr(data-final);visibility:hidden}
+.bwDeck [data-layout=price] .hero{position:relative;overflow:clip}
+.bwDeck [data-layout=price] .hero:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#fff2 50%,transparent 65%);pointer-events:none;animation:bwShine 2.4s .5s cubic-bezier(.2,.75,.1,1) both}
+.bwDeck .teamMark{display:block;width:clamp(115px,13vw,245px);height:auto;max-height:15vh;object-fit:contain;object-position:left}
+.bwDeck.paper .teamMark{filter:invert(1)}
+.bwDeck [data-layout=gallery] figure a.portfolioHit{position:absolute;inset:0;width:100%;height:100%;z-index:1;margin:0;border:0;padding:0;border-radius:inherit}
+.bwDeck .portfolioHit:focus-visible{outline:3px solid var(--accent);outline-offset:-4px}
+.bwDeck .bwPointer>div{transition:transform .32s cubic-bezier(.2,.75,.1,1),background-color .2s,box-shadow .2s}
+.bwDeck .bwPointer svg{transition:transform .45s cubic-bezier(.2,.75,.1,1),opacity .14s}
+.bwDeck:has(:is(button:enabled,a[href],[role=button]):hover) .bwPointer{mix-blend-mode:normal}
+.bwDeck:has(:is(button:enabled,a[href],[role=button]):hover) .bwPointer>div{background:white;box-shadow:0 0 0 5px #0006;transform:scale(.21)}
+.bwDeck:has(:is(button:enabled,a[href],[role=button]):hover) .bwPointer svg{opacity:0}
+@keyframes bwLift{from{clip-path:inset(0 0 100%);transform:translateY(85%)}to{clip-path:inset(-15%);transform:none}}
+@keyframes bwRise{from{opacity:0;transform:translateY(28px)}75%,to{opacity:1}to{transform:none}}
+@keyframes bwPop{from{opacity:0;transform:scale(.65)}to{opacity:1;transform:none}}
+@keyframes bwUnveil{from{clip-path:inset(100% 0 0);transform:translateY(16px)}to{clip-path:inset(0);transform:none}}
+@keyframes bwLeave{0%,30%{opacity:1}90%,100%{opacity:0}}
+@keyframes bwShine{from{transform:translateX(-110%)}to{transform:translateX(110%)}}
+@media(prefers-reduced-motion:reduce){.bwDeck *:before,.bwDeck *:after{animation:none!important}.bwDeck [data-layout=price] .hero:after{display:none}}
