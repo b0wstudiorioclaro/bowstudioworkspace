@@ -32,7 +32,7 @@ function Public(){
  const [p,set]=useState<Proposal|null>()
  useEffect(()=>{
  let live=true
- const load=async()=>unpack(token.startsWith('~')?token.slice(1):await read(token))
+ const load=async()=>token==='modelo'?{...model(),company:'Estúdio Aurora'}:unpack(token.startsWith('~')?token.slice(1):await read(token))
  load().then(v=>{if(live)set(v)}).catch(()=>{if(live)set(null)})
  return ()=>{live=false}
  },[token])
@@ -83,7 +83,7 @@ function Editor(){
  }
  const notice= <div role="status">{msg||records.error}</div>
  if(!edit)return <section className="bwEdit">
- <div className="bwBar"><h1>Propostas</h1>{allowed&&<button className="hot" onClick={()=>open({id:crypto.randomUUID(),p:model()})}>＋ Criar proposta</button>}</div>
+ <div className="bwBar"><h1>Propostas</h1><a href={appUrl()+'#/p/estudio-aurora/modelo'} target="_blank" rel="noopener noreferrer">Ver modelo ↗</a>{allowed&&<button className="hot" onClick={()=>open({id:crypto.randomUUID(),p:model()})}>＋ Criar proposta</button>}</div>
  <p>{isLocalMode?'Modo local · cada edição gera outro link. Envie a nova versão ao cliente.':'Qualquer pessoa com o link pode visualizar a versão publicada.'} Rascunhos ficam neste navegador.</p>
  {notice}
  {drafts.map(d=><div className="bwBar blockBow" key={d.id}><strong>{d.p.company||'Sem nome'} · Rascunho</strong><button onClick={()=>open(d)}>Continuar</button><button onClick={()=>{if(confirm('Excluir este rascunho?'))save(drafts.filter(x=>x!==d))}}>Excluir</button></div>)}
