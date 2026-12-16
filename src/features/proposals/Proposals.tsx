@@ -32,7 +32,17 @@ function Public(){
  const [p,set]=useState<Proposal|null>()
  useEffect(()=>{
  let live=true
- const load=async()=>token==='modelo'?{...model(),company:'Estúdio Aurora'}:unpack(token.startsWith('~')?token.slice(1):await read(token))
+ const load=async()=>{
+   if(token!=='modelo')return unpack(token.startsWith('~')?token.slice(1):await read(token))
+   const demo=model()
+   demo.company='Estúdio Aurora'
+   demo.slides.find(s=>s.layout==='steps')?.items.forEach((a,i)=>{a[2]=String([2,4,3,3,8,4,1][i])})
+   const price=demo.slides.find(s=>s.layout==='price')!
+   price.label='Investimento · exemplo ilustrativo'
+   price.title='R$ 5.000'
+   price.items=[['À vista','R$ 5.000 no início do projeto.'],['Em duas vezes','R$ 2.500 no início e R$ 2.500 na entrega.'],['Pagamento','Pix ou transferência bancária.']]
+   return demo
+ }
  load().then(v=>{if(live)set(v)}).catch(()=>{if(live)set(null)})
  return ()=>{live=false}
  },[token])
@@ -126,10 +136,13 @@ function Editor(){
  {field('Título',s.title,v=>update({title:v}),true)}
  {field(i?'Texto':'Legenda da empresa',s.body,v=>update({body:v}),true)}
  <p>Use {'{empresa}'} para inserir o nome do cliente.</p>
- {s.items.map(([a,b],j)=><div className="blockBow" key={j}>
- {field('Item '+(j+1),a,v=>update({items:s.items.map((x,k)=>k===j?[v,b]:x)}))}
- {field('Descrição, prazo ou valor',b,v=>update({items:s.items.map((x,k)=>k===j?[a,v]:x)}),true)}
+ {s.layout==='schedule'&&<p>O cronograma usa os nomes e prazos da tela de etapas. Preencha todos os dias úteis para calcular o total.</p>}
+ {s.items.map(([a,b,c],j)=><div className="blockBow" key={j}>
+ {field('Item '+(j+1),a,v=>update({items:s.items.map((x,k)=>k===j?[v,b,...x.slice(2)]:x)}))}
+ {field(s.layout==='method'?'Um círculo por linha':s.layout==='team'?'Área de atuação':'Descrição, prazo ou valor',b,v=>update({items:s.items.map((x,k)=>k===j?[a,v,...x.slice(2)]:x)}),true)}
+ {['team','gallery','method','steps','extras'].includes(s.layout||'')&&field(s.layout==='steps'?'Dias úteis (opcional)':s.layout==='method'?'Texto de apoio':s.layout==='extras'?'Etiqueta':'Foto personalizada (URL HTTPS)',c,v=>update({items:s.items.map((x,k)=>k===j?[a,b,s.layout==='steps'?v.replace(/\D/g,'').slice(0,3):v]:x)}))}
  <button onClick={()=>update({items:s.items.filter((_,k)=>k!==j)})}>Remover item</button></div>)}
+ <button onClick={()=>update({items:[...s.items,['','']]})}>＋ Item em branco</button>
  <select aria-label="Adicionar serviço" value="" onChange={e=>update({items:[...s.items,[...services[Number(e.target.value)]]]})}><option value="" disabled>＋ Adicionar serviço ou item</option>{services.map(([a],j)=><option key={a} value={j}>{a}</option>)}</select>
  {field('Imagem (URL HTTPS)',s.image,v=>update({image:v}))}
  {field('Texto do botão',s.cta,v=>update({cta:v}))}

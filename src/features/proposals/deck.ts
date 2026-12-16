@@ -15,17 +15,17 @@ export function model(){
  {label:'Capa',menu:'Proposta',title:'Proposta\ncriativa',body:'Preparada para',items:[]},
  {label:'Boas-vindas',inverse:true,layout:'split',title:'Olá,\n{empresa}.',body:'Queremos que quem encontre a sua marca no Instagram reconheça a mesma empresa ao entrar na loja. Preparamos um plano para ligar esses dois momentos.',items:[]},
  {label:'Diagnóstico',inverse:true,title:'De onde partimos',body:'',items:[['Marca','O atendimento próximo é uma das razões pelas quais os clientes voltam.'],['Desafio','As peças mudam de estilo a cada campanha. Sem o logotipo, fica difícil reconhecer a marca.'],['Objetivo','Levar a personalidade da loja para todos os pontos de contato.']]},
- {label:'Conceito',layout:'statement',title:'De cara.',body:'Uma cor, uma fotografia ou uma frase podem fazer alguém reconhecer a {empresa} antes mesmo de ler o nome.',items:[]},
- {label:'Método',layout:'rows',title:'Nossa abordagem',body:'',items:[['Escutar','O que os clientes dizem quando indicam a marca?'],['Desenhar','Que escolhas de cor, letra e imagem traduzem essa experiência?'],['Aplicar','Como a mesma ideia funciona na vitrine e na tela do celular?']]},
- {label:'Processo',menu:'Etapas',title:'Como trabalhamos',body:'',items:[['Imersão','Conversamos com a equipe e reunimos referências do negócio.'],['Criação','Apresentamos uma direção visual aplicada a peças reais.'],['Entrega','Incorporamos os ajustes e organizamos os arquivos aprovados.']]},
- {label:'Cronograma',layout:'timeline',title:'Cronograma',body:'Definimos as datas com vocês na reunião de início.',items:[['Início','Briefing e materiais'],['Primeira apresentação','Direção visual'],['Revisão','Ajustes da equipe'],['Conclusão','Arquivos finais']]},
- {label:'Escopo',menu:'Entregáveis',layout:'rows',title:'O que vamos criar',body:'',items:services.slice(0,2).map(s=>[...s])},
- {label:'Investimento',menu:'Investimento',layout:'price',title:'A combinar',body:'',items:[['Pagamento','A combinar'],['Validade','A combinar']]},
- {label:'Serviços adicionais',title:'Outras possibilidades',body:'Podemos orçar estes serviços à parte.',items:[services[2],services[3],services[4]].map(s=>[...s])},
- {label:'Próximos passos',menu:'Fechamento',inverse:true,layout:'timeline',title:'Como começamos?',body:'',items:[['Escopo','Confirmamos juntos as entregas e os valores.'],['Materiais','Reunimos os arquivos e referências da marca.'],['Agenda','Marcamos a conversa de início.']]},
- {label:'Quem somos',inverse:true,layout:'split',title:'Mais marca.\nMenos ruído.',body:'Somos a Bow Studio, de Rio Claro, SP. Trabalhamos com design, conteúdo e campanhas para aproximar marcas de seus clientes.',items:[]},
- {label:'Portfólio',layout:'statement',title:'Na prática.',body:'Veja como aplicamos identidade visual e movimento nos projetos do estúdio.',items:[],link:'https://www.instagram.com/b0w.studio/',cta:'Ver trabalhos da Bow'},
- {label:'Contato',layout:'end',title:'Vamos começar?',body:'{empresa} × BØW Studio',items:[],link:'mailto:bowstudiorioclaro@gmail.com',cta:'Falar com a Bow'}
+ {label:'Conceito',layout:'idea',title:'Marca',body:'Queremos que as pessoas reconheçam a {empresa} antes mesmo de ler o nome.',items:[['Uma cor na vitrine, o jeito de escrever uma legenda e o ritmo de um vídeo contam a mesma história.','']]},
+ {label:'Metodologia',layout:'method',title:'Nossa metodologia',body:'',items:[['Estratégia','Mercado\nPúblico\nConcorrência\nPosicionamento','Partimos de quem compra e do que motiva a escolha.'],['Expressão','Tom de voz\nIdentidade visual\nConteúdo','Damos forma à personalidade da marca.'],['Presença','Redes sociais\nCampanhas\nPonto de venda','Levamos essa identidade para o dia a dia.']]},
+ {label:'Processo',menu:'Etapas',layout:'steps',title:'Etapas',body:'Da primeira conversa ao lançamento.',items:[['Imersão','Reunimos referências e ouvimos a equipe.',''],['Pesquisa','Analisamos o público e o mercado.',''],['Estratégia','Definimos posicionamento e mensagens.',''],['Direção criativa','Apresentamos referências de estilo, cor e fotografia.',''],['Identidade visual','Desenvolvemos a marca e suas variações.',''],['Aplicações','Criamos as primeiras peças para as redes sociais.',''],['Entrega','Organizamos o guia e os arquivos finais.','']]},
+ {label:'Cronograma',layout:'schedule',title:'Cronograma',body:'Alinhamos o início de cada fase com a equipe da {empresa}.',items:[]},
+ {label:'Escopo',menu:'Entregáveis',layout:'deliver',title:'Entregáveis',body:'Identidade visual e conteúdo para redes sociais.',items:['Diagnóstico da marca','Análise da concorrência','Perfil do público','Posicionamento','Direção de arte','Tom de voz','Logotipo principal','Versões do logotipo','Paleta de cores','Tipografia','Elementos gráficos','Aplicações da marca','Modelos para o feed','Modelos para stories','Guia de marca','Arquivos finais'].map(t=>[t,''])},
+ {label:'Investimento',menu:'Investimento',layout:'price',title:'A combinar',body:'Identidade visual e aplicações para o lançamento da marca nos canais digitais.',items:[['À vista','A combinar'],['Parcelamento','A combinar'],['Validade','A combinar']]},
+ {label:'Serviços adicionais',layout:'extras',title:'Bow Plus',body:'Serviços opcionais, com orçamento separado.',items:[['Landing page','Uma página para apresentar sua oferta e receber contatos.'],['Tráfego pago','Campanhas para alcançar novos públicos.'],['Vídeo e motion','Roteiro, edição e animação para a sua campanha.'],['Rádio indoor','Chamadas e vinhetas para a loja.']]},
+ {label:'Próximos passos',menu:'Fechamento',inverse:true,layout:'timeline',title:'Próximos passos',body:'',items:[['Escopo','Confirmamos juntos as entregas e os valores.'],['Materiais','Reunimos os arquivos e referências da marca.'],['Agenda','Marcamos a conversa de início.']]},
+ {label:'Quem somos',inverse:true,layout:'team',title:'BØW Studio',body:'Nossa história começou em Rio Claro, SP, quando reunimos três especialidades em um só estúdio. Alex cuida da criação e do design digital, Julio da mídia paga e Davi do marketing e da comunicação.\n\nTrabalhamos juntos desde a primeira conversa. Assim, a ideia que dá forma à marca também orienta o conteúdo e as campanhas.',items:[['Alex','Criação e UI/UX'],['Julio','Tráfego pago'],['Davi','Marketing e comunicação']]},
+ {label:'Portfólio',layout:'gallery',title:'Portfólio',body:'',items:[['Identidade visual',''],['Landing pages',''],['Social media',''],['Audiovisual',''],['Tráfego pago','']],link:'https://www.instagram.com/b0w.studio/',cta:'@b0w.studio'},
+ {label:'Contato',layout:'end',title:'Obrigado!',body:'@b0w.studio',items:[],link:'mailto:bowstudiorioclaro@gmail.com',cta:'bowstudiorioclaro@gmail.com'}
  ] as Slide[]}
 }
 export type Slide={menu?:string,layout?:string,inverse?:boolean,label:string,title:string,body:string,items:string[][],image?:string,link?:string,cta?:string}
@@ -53,6 +53,7 @@ export async function unpack(s:string):Promise<Proposal>{
 
 
 export const layouts = [
+ ['idea','Conceito central'],['method','Metodologia em círculos'],['steps','Etapas e dias úteis'],['schedule','Cronograma das etapas'],['deliver','Grade de entregáveis'],['extras','Serviços adicionais'],['team','Quem somos'],['gallery','Portfólio'],
  ['grid','Colunas'],['split','Título e texto lado a lado'],['statement','Destaque'],
  ['rows','Lista numerada'],['timeline','Linha do tempo'],['price','Investimento'],['end','Encerramento']
 ]
@@ -119,7 +120,20 @@ export function present(root:HTMLElement,p:Proposal,logo:string,initial=0,close?
    if(!raf)glide()
  }
  const events=new AbortController(),opts={signal:events.signal}
- root.addEventListener('pointermove',follow,opts)
+ let downX=0,downY=0,pressed=false,dragged=false
+ root.addEventListener('dragstart',e=>e.preventDefault(),opts)
+ root.addEventListener('pointerdown',e=>{
+   pressed=true;dragged=false;downX=e.clientX;downY=e.clientY
+ },opts)
+ root.addEventListener('pointermove',e=>{
+   if(pressed&&Math.hypot(e.clientX-downX,e.clientY-downY)>7)dragged=true
+   follow(e)
+ },opts)
+ window.addEventListener('pointerup',()=>{pressed=false},opts)
+ window.addEventListener('pointercancel',()=>{pressed=false;dragged=true},opts)
+ root.addEventListener('click',e=>{
+   if(dragged&&e.detail){e.preventDefault();e.stopImmediatePropagation()}
+ },{...opts,capture:true})
  root.addEventListener('pointerleave',hide,opts)
  window.addEventListener('blur',hide,opts)
  let startX=0,startY=0,swiped=false
@@ -141,7 +155,7 @@ export function present(root:HTMLElement,p:Proposal,logo:string,initial=0,close?
  },opts)
  function draw(i:number){
    if(i<0||i>=p.slides.length||(main.childElementCount&&i===index))return
-   const direction=i<index?-1:1
+
    index=i
    const slide=p.slides[index],last=index===p.slides.length-1
    paint()
@@ -162,22 +176,93 @@ export function present(root:HTMLElement,p:Proposal,logo:string,initial=0,close?
    })
    main.replaceChildren()
    main.scrollTop=0
-   main.style.setProperty('--dir',String(direction))
+
  const wrap=el('div',main,index?'sheet':'sheet cover')
  if(index&&layouts.some(([v])=>v===slide.layout))wrap.dataset.layout=slide.layout
- if(index)el('small',wrap,'',slide.label)
+ if(index&&!['steps','schedule','deliver','gallery','end'].includes(slide.layout||''))el('small',wrap,'',slide.label)
  const hero=el('div',wrap,'hero')
  const title=el('h1',hero)
  slide.title.split('\n').forEach((line,n)=>{el('span',title,'',line).style.animationDelay=n*80+'ms'})
  if(!index){const to=el('div',hero,'recipient');el('small',to,'',slide.body);el('strong',to,'',p.company)}
  else if(slide.body)el('p',wrap,'intro',slide.body)
  if(safe(slide.image)){const img=el('img',wrap,'art') as HTMLImageElement;img.referrerPolicy='no-referrer';img.src=slide.image!;img.alt=slide.label}
- if(slide.items.length){
- const grid=el('div',wrap,'tiles')
- slide.items.forEach(([name,desc],j)=>{
- const card=el('article',grid);card.style.animationDelay=100+Math.min(j,10)*65+'ms'
- el('small',card,'',num(j+1));el('h2',card,'',name);el('p',card,'',desc)
- })
+
+ const format=slide.layout
+ const phases= (format==='steps'?slide:p.slides.find(s=>s.layout==='steps'))?.items??[]
+ const days=phases.map(a=>Number(a[2]))
+ const total=days.length&&days.every(n=>Number.isInteger(n)&&n>0&&n<=999)?days.reduce((a,b)=>a+b,0):0
+ const summary=(parent:HTMLElement)=>{
+   const summary=el('div',parent,'duration')
+   el('b',summary,'',String(total||phases.length))
+   el('span',summary,'',total?(total===1?'dia útil':'dias úteis'):'etapas')
+ }
+ if(format==='schedule'&&phases.length){
+   let offset=0
+   const chart=el('div',wrap,'gantt')
+   phases.forEach(([title],j)=>{
+     const duration=total?days[j]:1, sum=total||phases.length
+     const row=el('div',chart,'phase')
+     const text=el('div',row)
+     el('small',text,'','Etapa '+num(j+1))
+     el('b',text,'',title)
+     const lane=el('div',row,'lane')
+     const bar=el('div',lane,'bar')
+     bar.style.marginLeft=100*offset/sum+'%'
+     bar.style.width=100*duration/sum+'%'
+     bar.style.animationDelay=j*55+'ms'
+     if((total&&duration===Math.max(...days))||(!total&&j===0))bar.classList.add('focus')
+     if(total)el('span',text,'days',duration+(duration===1?' dia':' dias'))
+     offset+=duration
+   })
+   summary(wrap)
+ }
+ if(format==='idea')el('i',title,'','©')
+ if(format==='extras'&&title.children.length===1){
+   const parts=title.textContent!.split(' ')
+   if(parts.length>1){
+     const end=parts.pop()!
+     title.textContent=parts.join(' ')+' '
+     el('i',title,'',end)
+   }
+ }
+ if(format==='team'||format==='gallery'){
+   const team=format==='team'
+   const photos=el('div',wrap,'portraits')
+   slide.items.forEach(([person,role,url],j)=>{
+     const figure=el('figure',photos)
+     const img=el('img',figure) as HTMLImageElement
+     img.draggable=false;img.alt=person;img.referrerPolicy='no-referrer'
+     const file=team?['Alex','Julio','Davi'][j]:j<5?'work'+j:''
+     if(safe(url)||file)img.src=safe(url)?url:new URL('propostas/'+file+'.webp',document.baseURI).href
+     else img.hidden=true
+     img.onerror=()=>{img.hidden=true}
+     const caption=el('figcaption',figure,'',person)
+     if(role)el('span',caption,'',role)
+   })
+ }else if(slide.items.length){
+   const grid=el('div',wrap,'tiles')
+   slide.items.forEach(([name,desc='',extra],j)=>{
+     const card=el('article',grid)
+     card.style.animationDelay=75+Math.min(j,12)*42+'ms'
+     if(format==='steps'&&extra)el('span',card,'tag',extra+(extra==='1'?' dia':' dias'))
+     if(!['method','idea'].includes(format||''))el('small',card,'',format==='extras'?'+':num(j+1))
+     el('h2',card,'',name)
+     if(format==='method'){
+       const dots=el('div',card,'circles')
+       desc.split('\n').filter(Boolean).forEach(t=>el('span',dots,'',t))
+       if(extra)el('p',card,'',extra)
+     }else if(desc)el('p',card,'',desc)
+     if(format==='extras')el('span',card,'tag',extra||'Sob consulta')
+   })
+   if(format==='steps')summary(grid)
+ }
+ if(format==='price'){
+   const count=p.slides.find(s=>s.layout==='deliver')?.items.length
+   if(count||total)el('div',wrap,'recap',[count?count+' entregáveis':'',total?total+' dias úteis':''].filter(Boolean).join('    /    '))
+ }
+ if(format==='end'){
+   const large=el('img',wrap,'signature') as HTMLImageElement
+   large.src=logo;large.alt='BØW Studio'
  }
  if(contact(slide.link)){
  const link=el('a',wrap,'', (slide.cta||'Saiba mais')+' ↗') as HTMLAnchorElement
