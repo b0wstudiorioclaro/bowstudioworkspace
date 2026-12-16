@@ -20,7 +20,7 @@ function Viewer({p,start=0,close}:{p:Proposal,start?:number,close?:()=>void}){
  const stop=present(ref.current!,p,logo,start,close)
  return ()=>{stop();document.body.style.overflow=overflow;document.title=prev}
  },[p,start,close])
- return createPortal(<div ref={ref}/>,document.body)
+ return close ? createPortal(<div ref={ref}/>,document.body) : <div ref={ref}/> 
 }
 async function read(token:string){
  const {data,error}=await supabase.rpc('get_public_briefing',{briefing_token:token})
