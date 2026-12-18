@@ -109,7 +109,7 @@ await step('página do cliente: arquivos (link do Drive e envio) e nota de cobra
   await page.getByText('+ R$ 4.500,00').waitFor();
 });
 
-await step('financeiro: faturamento − despesas do mês e logo ao lado da descrição', async () => {
+await step('financeiro: faturamento + saldo atual − despesas do mês e logo ao lado da descrição', async () => {
   await nav('Financeiro');
   const launch = async (values) => {
     await page.getByRole('button', { name: 'Novo lançamento' }).click();
@@ -129,11 +129,12 @@ await step('financeiro: faturamento − despesas do mês e logo ao lado da descr
   await launch({ description: 'Projeto LP', type: 'income', amount: '2800', status: 'paid', due: day(5), client: 'Casa Vértice' });
   await launch({ description: 'Ferramentas', type: 'expense', amount: '900', status: 'paid', due: day(8), category: 'Ferramentas' });
   await launch({ description: 'Pró-labore Admin', type: 'expense', amount: '1500', status: 'pending', due: day(25), category: 'Pró-labore', partner: 'Admin' });
-  // 4.500 (nota) + 2.800 = 7.300 de faturamento; 900 + 1.500 = 2.400 de despesas; sobra 4.900.
+  // 7.300 de faturamento + 1.900 em caixa (2.800 − 900) − 2.400 de despesas = 6.800.
   const kpi = label => page.locator('.panel', { hasText: label }).first();
   await kpi('Faturamento do mês').getByText('R$ 7.300,00').waitFor();
   await kpi('Despesas do mês').getByText('R$ 2.400,00').waitFor();
-  await kpi('Sobra para').getByText('R$ 4.900,00').waitFor();
+  await kpi('Saldo em caixa').getByText('R$ 1.900,00').waitFor();
+  await kpi('Sobra para').getByText('R$ 6.800,00').waitFor();
   await kpi('A receber no mês').getByText('R$ 4.500,00').waitFor();
   assert.equal(await page.getByText('Saldo projetado').count(), 0);
   const row = page.locator('tr', { hasText: 'Projeto LP' });

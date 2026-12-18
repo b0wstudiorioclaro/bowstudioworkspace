@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { contractState, displayStatus, financeSummary, isOverdue, nextMonth, partnerDraws, periodTotals, projectProgress, txState } from '../../src/utils/domain.ts';
+import { contractState, displayStatus, financeSummary, isOverdue, nextMonth, nextMonthSurplus, partnerDraws, periodTotals, projectProgress, txState } from '../../src/utils/domain.ts';
 
 const now = new Date('2026-12-08T15:00:00');
 const task = (extra: Record<string, unknown>) => ({ deadline: null, deadline_time: null, status: 'a_fazer', archived_at: null, ...extra }) as never;
@@ -90,6 +90,13 @@ test('fechamento do mês: faturamento menos despesas, por competência', () => {
   assert.equal(nextMonth('2026-12'), '2027-01');
   assert.equal(txState({ status: 'pending', due_date: '2026-12-01' }, '2026-12-14'), 'overdue');
   assert.equal(txState({ status: 'paid', due_date: '2026-12-01' }, '2026-12-14'), 'paid');
+});
+
+test('sobra para o mês seguinte soma faturamento e saldo atual e desconta despesas', () => {
+  assert.equal(nextMonthSurplus(7300, 1900, 2400), 6800);
+  assert.equal(nextMonthSurplus(1000.1, 200.2, 100.3), 1100);
+  assert.equal(nextMonthSurplus(200, -500, 100), -400);
+  assert.equal(nextMonthSurplus(0, 250, 0), 250);
 });
 
 test('com etapas no escopo, o progresso conta as etapas concluídas', () => {
