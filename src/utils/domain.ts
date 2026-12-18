@@ -115,9 +115,9 @@ export function periodTotals(rows: Transaction[], from = '', to = '9999-12-31', 
   };
 }
 
-/** Sobra do mês seguinte: faturamento esperado + saldo atual em caixa − despesas do mês. */
-export function nextMonthSurplus(income: number, balance: number, expense: number) {
-  return (cents(income) + cents(balance) - cents(expense)) / 100;
+/** Sobra do mês seguinte: a receber no mês + saldo disponível em caixa − a pagar no mês. */
+export function nextMonthSurplus(receivable: number, balance: number, payable: number) {
+  return (cents(receivable) + cents(balance) - cents(payable)) / 100;
 }
 
 /** Situação exibida de um lançamento: pendente com vencimento passado vira "vencido". */

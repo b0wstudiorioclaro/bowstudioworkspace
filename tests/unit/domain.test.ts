@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import type { Transaction } from '../../src/types/index.ts';
 import { contractState, displayStatus, financeSummary, isOverdue, nextMonth, nextMonthSurplus, partnerDraws, periodTotals, projectProgress, txState } from '../../src/utils/domain.ts';
 
 const now = new Date('2026-12-08T15:00:00');
@@ -67,7 +68,7 @@ test('situação do contrato vem do status e da vigência', () => {
 });
 
 test('fechamento do mês: faturamento menos despesas, por competência', () => {
-  const row = (extra: Record<string, unknown>) => ({ type: 'income', status: 'pending', amount: 0, due_date: null, payment_date: null, created_at: '2026-12-01T00:00:00Z', ...extra }) as never;
+  const row = (extra: Record<string, unknown>) => ({ type: 'income', status: 'pending', amount: 0, due_date: null, payment_date: null, created_at: '2026-12-01T00:00:00Z', ...extra }) as Transaction;
   const rows = [
     row({ amount: 3000, status: 'paid', due_date: '2026-12-05', payment_date: '2026-12-06' }),
     row({ amount: 1500, due_date: '2026-12-20' }),
@@ -84,6 +85,12 @@ test('fechamento do mês: faturamento menos despesas, por competência', () => {
   assert.equal(month.incomePending, 1500);
   assert.equal(month.expense, 1000.1);
   assert.equal(month.result, 3499.9);
+  // O caixa já inclui os recebimentos e pagamentos confirmados. Só somamos os pendentes do período.
+  const cash = financeSummary(rows);
+  assert.equal(nextMonthSurplus(month.incomePending, cash.balance, month.expensePending), 3549.9);
+  const settled = rows.map(row => row.status === 'pending' && row.due_date?.startsWith('2026-12') ? { ...row, status: 'paid' as const, payment_date: row.due_date } : row);
+  const after = periodTotals(settled, '2026-12-01', '2026-12-31', '2026-12-31');
+  assert.equal(nextMonthSurplus(after.incomePending, financeSummary(settled).balance, after.expensePending), 3549.9);
   assert.equal(month.lateIncome, 400);
   assert.equal(month.lateIncomeCount, 1);
   assert.equal(periodTotals(rows).income, 6900);
@@ -92,8 +99,8 @@ test('fechamento do mês: faturamento menos despesas, por competência', () => {
   assert.equal(txState({ status: 'paid', due_date: '2026-12-01' }, '2026-12-14'), 'paid');
 });
 
-test('sobra para o mês seguinte soma faturamento e saldo atual e desconta despesas', () => {
-  assert.equal(nextMonthSurplus(7300, 1900, 2400), 6800);
+test('sobra para o mês seguinte soma a receber e saldo disponível e desconta a pagar', () => {
+  assert.equal(nextMonthSurplus(4500, 1900, 1500), 4900);
   assert.equal(nextMonthSurplus(1000.1, 200.2, 100.3), 1100);
   assert.equal(nextMonthSurplus(200, -500, 100), -400);
   assert.equal(nextMonthSurplus(0, 250, 0), 250);

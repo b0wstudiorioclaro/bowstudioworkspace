@@ -45,7 +45,7 @@ export default function FinancePage() {
 
   const cash = useMemo(() => financeSummary(transactions.rows, start, end), [transactions.rows, start, end]);
   const current = useMemo(() => periodTotals(transactions.rows, start, end), [transactions.rows, start, end]);
-  const surplus = nextMonthSurplus(current.income, cash.balance, current.expense);
+  const surplus = nextMonthSurplus(current.incomePending, cash.balance, current.expensePending);
   const upcoming = useMemo(() => { const range = monthRange(nextMonth(month)); return periodTotals(transactions.rows, range.from, range.to); }, [transactions.rows, month]);
   const overall = useMemo(() => periodTotals(transactions.rows), [transactions.rows]);
   const series = useMemo(() => monthSeries(transactions.rows, month), [transactions.rows, month]);
@@ -140,7 +140,7 @@ export default function FinancePage() {
         <Kpi label="Despesas do mês" icon={<ArrowDownRight size={18} />} tone="red" value={money(current.expense)}
           detail={<>Pago {money(current.expensePaid)}{current.expensePending > 0 && <> · falta {money(current.expensePending)}</>}</>} />
         <Kpi glow label={`Sobra para ${monthName(following)}`} icon={<PiggyBank size={18} />} tone={surplus >= 0 ? 'green' : 'red'} value={money(surplus)}
-          detail="Faturamento + saldo em caixa − despesas do mês" />
+          detail="A receber no mês + saldo disponível − a pagar no mês" />
         <Kpi label="Saldo em caixa" icon={<Landmark size={18} />} tone={cash.balance < 0 ? 'red' : undefined} value={money(cash.balance)} detail="Tudo o que já foi recebido menos o pago, até hoje" />
       </div>
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
