@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from 'react';
+import { useState, type CSSProperties, type DragEvent } from 'react';
 import { ChevronDown, ChevronsDownUp, ChevronsUpDown, Plus } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useLookups } from '@/hooks/useLookups';
@@ -33,6 +33,10 @@ export default function BoardPage() {
   const toggle = (status: WorkStatus) => keep(collapsed.includes(status) ? collapsed.filter(item => item !== status) : [...collapsed, status]);
   const allCollapsed = LANES.every(status => collapsed.includes(status));
   const open = tasks.rows.filter(task => !task.archived_at);
+  const lanes = LANES.map(status => ({
+    status, folded: collapsed.includes(status), items: open.filter(task => task.status === status)
+  }));
+  const rowCount = 1 + Math.max(...lanes.map(lane => lane.folded ? 0 : lane.items.length));
 
   const drop = (event: DragEvent, status: WorkStatus) => {
     event.preventDefault();
@@ -50,13 +54,11 @@ export default function BoardPage() {
         </>} />
       {tasks.error && <div className="mb-4"><ErrorBanner message={tasks.error} onRetry={tasks.reload} /></div>}
       {tasks.loading ? <Skeleton rows={6} /> : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,260px),1fr))] items-start gap-3">
-          {LANES.map(status => {
-            const items = open.filter(task => task.status === status);
-            const folded = collapsed.includes(status);
-            return (
-              <section key={status} aria-label={STATUS[status].label} onDragOver={event => { event.preventDefault(); setOver(status); }} onDragLeave={() => setOver(null)} onDrop={event => drop(event, status)}
-                className={cn(`panel tone-${STATUS[status].tone} !p-3 transition-colors border-t-[3px] !border-t-[var(--tone-fg)]`, over === status && '!bg-[var(--tone-bg)] outline-2 outline-dashed outline-[var(--tone-fg)]')}>
+        <div className="task-board" style={{ '--board-rows': rowCount } as CSSProperties}>
+          {lanes.map(({ status, items, folded }) => (
+            <div key={status} className="board-column" style={{ '--lane-rows': 1 + (folded ? 0 : items.length) } as CSSProperties}>
+              <section aria-label={STATUS[status].label} onDragOver={event => { event.preventDefault(); setOver(status); }} onDragLeave={() => setOver(null)} onDrop={event => drop(event, status)}
+                className={cn(`panel board-lane tone-${STATUS[status].tone} transition-colors border-t-[3px] !border-t-[var(--tone-fg)]`, over === status && '!bg-[var(--tone-bg)] outline-2 outline-dashed outline-[var(--tone-fg)]')}>
                 <h2 className="text-[15px]">
                   <button type="button" aria-expanded={!folded} aria-controls={`lane-${status}`} onClick={() => toggle(status)} title={folded ? 'Expandir coluna' : 'Minimizar coluna'}
                     className="flex min-h-10 w-full items-center justify-between gap-2 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--tone-fg)]">
@@ -64,23 +66,23 @@ export default function BoardPage() {
                     <span className="flex items-center gap-2 text-[13px] text-[var(--muted)] tabular-nums">{items.length}<ChevronDown size={16} aria-hidden className={cn('transition-transform duration-200 motion-reduce:transition-none', folded && '-rotate-90')} /></span>
                   </button>
                 </h2>
-                <div id={`lane-${status}`} hidden={folded} className="mt-2 grid gap-2">
+                <div id={`lane-${status}`} hidden={folded} className={folded ? undefined : 'contents'}>
                   {items.map(task => (
                     <article key={task.id} draggable={can.manage || can.staff} onDragStart={event => event.dataTransfer.setData('text/plain', task.id)}
-                      className="grid cursor-grab gap-2 rounded-2xl border border-[var(--outline)] bg-[var(--surface-1)] p-3 active:cursor-grabbing">
-                      <button type="button" className="text-left font-bold hover:underline" onClick={() => can.manage && setEditing(task)}>{task.title}</button>
+                      className="grid min-w-0 cursor-grab grid-rows-[1fr_auto_auto_auto] gap-2 rounded-2xl border border-[var(--outline)] bg-[var(--surface-1)] p-3 [overflow-wrap:anywhere] active:cursor-grabbing">
+                      <button type="button" className="self-start text-left font-bold hover:underline" onClick={() => can.manage && setEditing(task)}>{task.title}</button>
                       <small className="text-[var(--muted)]">{lookups.clientName(task.client_id)} · {lookups.memberName(task.assigned_to)}</small>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
                         <span className="text-[12px] tabular-nums text-[var(--muted)]">{date(task.deadline)}</span>
                         {isOverdue(task) && <StatusBadge status="atrasado" />}
                       </div>
-                      <StatusSelect compact className="w-full" label={`Status de ${task.title}`} value={task.status} onChange={status => void tasks.changeStatus(task, status)} />
+                      <StatusSelect label={`Status de ${task.title}`} value={task.status} onChange={status => void tasks.changeStatus(task, status)} />
                     </article>
                   ))}
                 </div>
               </section>
-            );
-          })}
+            </div>
+          ))}
         </div>
       )}
       {editing !== undefined && <TaskForm key={editing?.id || 'new'} task={editing} onClose={() => setEditing(undefined)} onSave={values => tasks.save(editing, values)} />}

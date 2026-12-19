@@ -45,14 +45,15 @@ export default function TasksPage() {
     { key: 'client', label: 'Cliente', render: task => lookups.clientName(task.client_id) },
     { key: 'owner', label: 'Responsável', render: task => lookups.memberName(task.assigned_to) },
     { key: 'priority', label: 'Prioridade', render: task => PRIORITY[task.priority] },
-    { key: 'deadline', label: 'Prazo', render: task => <span className="tabular-nums">{date(task.deadline)}{task.deadline_time ? ` ${task.deadline_time.slice(0, 5)}` : ''}</span> },
-    { key: 'status', label: 'Status', render: task => can.client ? <StatusBadge status={displayStatus(task)} /> : (
-      <div className="flex flex-wrap items-center gap-2">
-        {isOverdue(task) && <StatusBadge status="atrasado" />}
-        <StatusSelect label={`Status de ${task.title}`} value={task.status} onChange={status => void tasks.changeStatus(task, status)} />
-      </div>
+    { key: 'deadline', label: 'Prazo', render: task => (
+      <span className="flex flex-col items-start gap-1 tabular-nums max-[720px]:items-end">
+        <span>{date(task.deadline)}{task.deadline_time ? ` ${task.deadline_time.slice(0, 5)}` : ''}</span>
+        {!can.client && isOverdue(task) && <StatusBadge status="atrasado" />}
+      </span>
     ) },
-    ...(can.manage ? [{ key: 'actions', label: 'Ações', className: 'w-px', render: (task: Task) => (
+    { key: 'status', label: 'Status', className: 'task-status', render: task => can.client ? <StatusBadge status={displayStatus(task)} /> :
+      <StatusSelect label={`Status de ${task.title}`} value={task.status} onChange={status => void tasks.changeStatus(task, status)} /> },
+    ...(can.manage ? [{ key: 'actions', label: 'Ações', className: 'min-[721px]:w-px', render: (task: Task) => (
       <div className="flex gap-1"><Button variant="ghost" iconOnly label={`Editar ${task.title}`} icon={<Pencil size={16} />} onClick={() => setEditing(task)} />
         <Button variant="ghost" iconOnly label={`Excluir ${task.title}`} icon={<Trash2 size={16} />} onClick={() => void tasks.destroy(task)} /></div>
     ) }] : [])
@@ -63,11 +64,11 @@ export default function TasksPage() {
       <PageHeader title="Demandas" description={can.client ? 'Acompanhe as demandas dos seus projetos.' : 'Prazos, responsáveis e andamento de todas as entregas.'}
         actions={can.manage && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Nova demanda</Button>} />
       {tasks.error && <div className="mb-4"><ErrorBanner message={tasks.error} onRetry={tasks.reload} /></div>}
-      <Panel>
+      <Panel className="tasks-panel">
         <div className="mb-4 flex flex-wrap items-end gap-3">
           <Segmented label="Filtros salvos" value={view} onChange={setView} options={[{ value: 'abertas', label: 'Abertas' }, ...(can.client ? [] : [{ value: 'minhas' as View, label: 'Minhas' }]), { value: 'atrasadas', label: 'Atrasadas' }, { value: 'semana', label: 'Desta semana' }, { value: 'todas', label: 'Todas' }]} />
-          <input className="control max-w-56" aria-label="Buscar demanda" placeholder="Buscar" value={query} onChange={event => setQuery(event.target.value)} />
-          {!can.client && <select className="control max-w-56" aria-label="Filtrar por cliente" value={client} onChange={event => setClient(event.target.value)}><option value="">Todos os clientes</option>{lookups.clientOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>}
+          <input className="control sm:max-w-56" aria-label="Buscar demanda" placeholder="Buscar" value={query} onChange={event => setQuery(event.target.value)} />
+          {!can.client && <select className="control sm:max-w-56" aria-label="Filtrar por cliente" value={client} onChange={event => setClient(event.target.value)}><option value="">Todos os clientes</option>{lookups.clientOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}</select>}
         </div>
         <DataTable rows={rows} columns={columns} loading={tasks.loading} caption="Demandas"
           empty={emptyRows(view === 'atrasadas' ? 'Nenhuma demanda atrasada' : 'Nenhuma demanda nesta lista', 'Ajuste os filtros ou crie uma nova demanda.')} />

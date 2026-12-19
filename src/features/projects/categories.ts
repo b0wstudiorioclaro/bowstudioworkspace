@@ -3,6 +3,19 @@ export const PROJECT_CATEGORIES = ['Identidade visual', 'Branding', 'Landing pag
 
 const norm = (value: string) => value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
+/** O filtro agrupa variações de escrita sem alterar as categorias salvas. */
+export const projectTypeKey = (category?: string | null) => norm(category || '').trim().replace(/\s+/g, ' ') || 'sem categoria';
+
+export function projectTypeOptions(categories: Array<string | null | undefined>) {
+  const types = new Map<string, string>();
+  for (const category of categories) {
+    const value = projectTypeKey(category);
+    if (category?.trim() && !types.has(value)) types.set(value, category.trim());
+  }
+  types.set(projectTypeKey(null), 'Sem categoria');
+  return Array.from(types, ([value, label]) => ({ value, label }));
+}
+
 /** Palavras que indicam cada categoria: servem para nomes livres da versão anterior e para nomes de projeto. */
 const KEYWORDS: Array<[string, RegExp]> = [
   ['Landing page', /\b(landing|lp|pagina de (captura|vendas))\b/],

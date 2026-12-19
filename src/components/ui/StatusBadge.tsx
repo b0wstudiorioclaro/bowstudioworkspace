@@ -1,6 +1,6 @@
-import { CircleAlert, CircleCheck, CircleDashed, CirclePause, Hourglass, Package, Play, RotateCcw, XCircle, type LucideIcon } from 'lucide-react';
+import { ChevronDown, CircleAlert, CircleCheck, CircleDashed, CirclePause, Hourglass, Package, Play, RotateCcw, XCircle, type LucideIcon } from 'lucide-react';
 import { STATUS, WORK_STATUSES } from '@/utils/labels';
-import type { DisplayStatus } from '@/types';
+import type { DisplayStatus, WorkStatus } from '@/types';
 
 // Cor sempre acompanhada de ícone e texto.
 const ICON: Record<DisplayStatus, LucideIcon> = {
@@ -22,15 +22,16 @@ export function Badge({ tone = 'neutral', children }: { tone?: string; children:
  * Seletor de status que assume a cor do status escolhido (cor + ícone + texto).
  * O foco aparece como anel na própria cor do status, sem a borda laranja padrão.
  */
-export function StatusSelect({ value, onChange, label, compact = false, className }: { value: import('@/types').WorkStatus; onChange: (value: import('@/types').WorkStatus) => void; label: string; compact?: boolean; className?: string }) {
+export function StatusSelect({ value, onChange, label }: { value: WorkStatus; onChange: (value: WorkStatus) => void; label: string }) {
   const { tone } = STATUS[value];
   const Icon = ICON[value];
   return (
-    <span className={`status-select tone-${tone} ${compact ? 'is-compact' : ''} ${className || ''}`}>
-      <Icon size={14} aria-hidden className="status-select-icon" />
-      <select aria-label={label} value={value} onChange={event => onChange(event.target.value as import('@/types').WorkStatus)}>
+    <span className={`status-select tone-${tone}`}>
+      <Icon size={16} aria-hidden className="left-3" />
+      <select aria-label={label} value={value} onChange={event => onChange(event.target.value as WorkStatus)}>
         {WORK_STATUSES.map(status => <option key={status} value={status}>{STATUS[status].label}</option>)}
       </select>
+      <ChevronDown size={16} aria-hidden className="right-3" />
     </span>
   );
 }

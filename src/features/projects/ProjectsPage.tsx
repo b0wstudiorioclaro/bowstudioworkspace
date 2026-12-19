@@ -1,19 +1,20 @@
 import { readMedia } from './media';
 import { useMemo, useState } from 'react';
-import { ExternalLink, CheckCircle2, ChevronDown, Circle, CircleDot, ListChecks, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { ExternalLink, CheckCircle2, ChevronDown, Circle, CircleDot, FilterX, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useLookups } from '@/hooks/useLookups';
 import { useRecords } from '@/hooks/useRecords';
 import { useConfirm } from '@/components/ui/Confirm';
 import { Button } from '@/components/ui/Button';
+import { SelectField, TextField } from '@/components/ui/Field';
 import { EmptyState, ErrorBanner, Skeleton } from '@/components/ui/Feedback';
 import { Avatar, PageHeader, Panel } from '@/components/ui/Layout';
 import { Badge, StatusBadge } from '@/components/ui/StatusBadge';
 import { projectHealth, projectProgress, type Health } from '@/utils/domain';
 import { cn, date } from '@/utils/format';
 import { useTags } from '@/features/tags/useTags';
-import { categoryTone, PROJECT_CATEGORIES } from '@/features/projects/categories';
+import { categoryTone, PROJECT_CATEGORIES, projectTypeKey, projectTypeOptions } from '@/features/projects/categories';
 import { OrganizeCategories } from '@/features/projects/OrganizeCategories';
 import { ProjectForm } from '@/features/projects/ProjectForm';
 import type { Deliverable, Project, Task, WorkStatus } from '@/types';
@@ -39,18 +40,25 @@ export default function ProjectsPage() {
   const deliverables = useRecords<Deliverable>('project_deliverables', { order: { column: 'position', ascending: true }, limit: 5000 });
   const tasks = useRecords<Task>('tasks', { select: 'id, project_id, status, archived_at, organization_id, created_at' });
   const [query, setQuery] = useState('');
+  const [selectedType, setSelectedType] = useState('');
   const [open, setOpen] = useState<string[]>([]);
   const [editing, setEditing] = useState<Project | null | undefined>(undefined);
 
   const tags = forScope('projetos');
   const categories = [...PROJECT_CATEGORIES, ...tags.map(tag => tag.name).filter(name => !PROJECT_CATEGORIES.includes(name))];
+  const types = projectTypeOptions([...categories, ...projects.rows.map(row => row.category)]);
+  const type = types.some(option => option.value === selectedType) ? selectedType : '';
+  const hasFilters = Boolean(query.trim() || type);
   const tone = (category: string) => tags.find(tag => tag.name === category)?.tone || categoryTone(category) || 'neutral';
   const stagesOf = (id: string) => deliverables.rows.filter(item => item.project_id === id).sort((a, b) => a.position - b.position);
 
   const filtered = useMemo(() => {
     const text = query.trim().toLowerCase();
-    return text ? projects.rows.filter(row => `${row.name} ${lookups.clientName(row.client_id)} ${row.category || ''}`.toLowerCase().includes(text)) : projects.rows;
-  }, [projects.rows, query, lookups]);
+    return projects.rows.filter(row => {
+      if (type && projectTypeKey(row.category) !== type) return false;
+      return !text || `${row.name} ${lookups.clientName(row.client_id)} ${row.category || ''}`.toLowerCase().includes(text);
+    });
+  }, [projects.rows, query, type, lookups]);
   const groups = [
     { key: 'ativos', title: 'Projetos ativos', rows: filtered.filter(row => !closed(row)), empty: 'Nenhum projeto em andamento' },
     { key: 'encerrados', title: 'Projetos encerrados', rows: filtered.filter(closed), empty: 'Nenhum projeto encerrado' }
@@ -99,14 +107,14 @@ export default function ProjectsPage() {
         actions={<><OrganizeCategories />{can.manage && <Button variant="primary" icon={<Plus size={17} />} onClick={() => setEditing(null)}>Novo projeto</Button>}</>} />
       {(projects.error || deliverables.error) && <div className="mb-4"><ErrorBanner message={projects.error || deliverables.error} onRetry={() => { void projects.reload(); void deliverables.reload(); }} /></div>}
       <div className="grid gap-4">
-        <label className="relative block max-w-sm">
-          <span className="sr-only">Buscar projeto</span>
-          <Search size={16} className="absolute top-1/2 left-3 -translate-y-1/2 text-[var(--muted)]" aria-hidden />
-          <input className="control pl-9" placeholder="Buscar projeto ou cliente" value={query} onChange={event => setQuery(event.target.value)} />
-        </label>
+        <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,24rem)_minmax(0,16rem)_auto] sm:justify-start">
+          <TextField label="Buscar projeto" type="search" placeholder="Nome do projeto ou cliente" value={query} onChange={event => setQuery(event.target.value)} />
+          <SelectField label="Tipo de projeto" placeholder="Todos os tipos" options={types} value={type} onChange={event => setSelectedType(event.target.value)} />
+          <Button variant="ghost" icon={<FilterX size={16} />} disabled={!hasFilters} onClick={() => { setQuery(''); setSelectedType(''); }}>Limpar filtros</Button>
+        </div>
         {groups.map(group => (
           <Panel key={group.key} title={group.title} actions={!loading && <span className="text-[13px] text-[var(--muted)] tabular-nums">{group.rows.length} {group.rows.length === 1 ? 'projeto' : 'projetos'}</span>}>
-            {loading ? <Skeleton rows={3} /> : !group.rows.length ? <EmptyState title={query ? 'Nada encontrado' : group.empty} text={query ? 'Ajuste a busca.' : undefined} /> : (
+            {loading ? <Skeleton rows={3} /> : !group.rows.length ? <EmptyState title={hasFilters ? 'Nada encontrado' : group.empty} text={hasFilters ? 'Ajuste a busca ou o tipo de projeto.' : undefined} /> : (
               <ul className="grid gap-2">
                 {group.rows.map(project => {
                   const stages = stagesOf(project.id);
@@ -115,24 +123,25 @@ export default function ProjectsPage() {
                   const expanded = open.includes(project.id);
                   const media = readMedia(project);
                   const panelId = `etapas-${project.id}`;
+                  const category = project.category?.trim();
                   return (
                     <li key={project.id} className={cn('rounded-2xl border bg-[var(--surface-1)] transition-colors', expanded ? 'border-[var(--line-strong)]' : 'border-[var(--outline)] hover:border-[var(--line-strong)]')}>
-                      <div className="flex items-start gap-2 p-3 sm:items-center sm:p-4">
+                      <div className="project-row flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:p-4">
                         <button type="button" aria-expanded={expanded} aria-controls={panelId} onClick={() => toggle(project.id)}
-                          className="grid min-w-0 flex-1 items-center gap-x-5 gap-y-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--brand)] lg:grid-cols-[minmax(0,1.5fr)_auto_minmax(180px,1fr)_auto]">
+                          className="project-summary grid min-w-0 flex-1 items-center gap-x-5 gap-y-2.5 rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--brand)]">
                           <span className="flex min-w-0 items-center gap-2.5">
                             <ChevronDown size={18} aria-hidden className={cn('shrink-0 text-[var(--muted)] transition-transform duration-200 motion-reduce:transition-none', !expanded && '-rotate-90')} />
                             <Avatar square size={46} name={project.name} src={media.photo || lookups.client(project.client_id)?.logo_url} />
-                            <span className="grid min-w-0 gap-1">
-                              <strong className="truncate text-[15px]">{project.name}</strong>
+                            <span className="grid min-w-0 gap-1 [overflow-wrap:anywhere]">
+                              <strong className="text-[15px]">{project.name}</strong>
                               <span className="flex flex-wrap items-center gap-1.5 text-[12.5px] text-[var(--muted)]">
-                                {lookups.clientName(project.client_id)}
-                                <span className={`badge tone-${project.category ? tone(project.category) : 'neutral'} !text-[11.5px]`}>{project.category || 'Sem categoria'}</span>
+                                {project.client_id && lookups.clientName(project.client_id)}
+                                <span className={`badge tone-${category ? tone(category) : 'neutral'} max-w-full !text-[11.5px] whitespace-normal`}>{category || 'Sem categoria'}</span>
                               </span>
                             </span>
                           </span>
-                          <span className="flex flex-wrap items-center gap-2 pl-7 lg:pl-0"><StatusBadge status={project.status} /><Badge tone={health.tone}>{health.label}</Badge></span>
-                          <span className="grid gap-1 pl-7 lg:pl-0">
+                          <span className="flex flex-wrap items-center gap-2"><StatusBadge status={project.status} />{project.status !== 'concluido' && <Badge tone={health.tone}>{health.label}</Badge>}</span>
+                          <span className="grid gap-1">
                             <span className="flex items-center gap-2">
                               <span className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--surface-2)]" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress.percent} aria-label={`Progresso de ${project.name}`}>
                                 <span className={cn('block h-full rounded-full transition-[width] duration-300 motion-reduce:transition-none', progress.percent === 100 ? 'bg-[var(--green)]' : 'bg-[var(--brand)]')} style={{ width: `${progress.percent}%` }} />
@@ -141,9 +150,9 @@ export default function ProjectsPage() {
                             </span>
                             <small className="text-[12px] text-[var(--muted)] tabular-nums">{stages.length ? `${progress.done} de ${progress.total} etapas concluídas` : progress.total ? `${progress.done} de ${progress.total} demandas concluídas` : 'Sem etapas no escopo'}</small>
                           </span>
-                          <span className="pl-7 text-[13px] whitespace-nowrap text-[var(--muted)] lg:pl-0 lg:text-right">Entrega <b className="text-[var(--ink)]">{date(project.deadline)}</b></span>
+                          <span className="text-[13px] whitespace-nowrap text-[var(--muted)]">Entrega <b className="text-[var(--ink)]">{date(project.deadline)}</b></span>
                         </button>
-                        <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
+                        <div className="flex shrink-0 items-center justify-end gap-1">
                         {media.link && <a href={media.link} target="_blank" rel="noopener noreferrer" className="btn btn-ghost" aria-label={`Abrir projeto ${project.name}`}><ExternalLink size={16} aria-hidden /><span className="hidden xl:inline">Abrir</span></a>}
                         {can.manage && (
                           <span className="flex shrink-0 gap-1">
