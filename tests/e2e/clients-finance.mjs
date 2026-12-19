@@ -130,7 +130,8 @@ await step('financeiro: a receber + saldo disponível − a pagar no mês e logo
   await launch({ description: 'Ferramentas', type: 'expense', amount: '900', status: 'paid', due: day(8), category: 'Ferramentas' });
   await launch({ description: 'Pró-labore Admin', type: 'expense', amount: '1500', status: 'pending', due: day(25), category: 'Pró-labore', partner: 'Admin' });
   // 4.500 a receber + 1.900 em caixa (2.800 − 900) − 1.500 a pagar = 4.900.
-  const kpi = label => page.locator('.panel', { hasText: label }).first();
+  // O texto explicativo de "Sobra" também menciona os dois indicadores pendentes.
+  const kpi = label => page.locator('.panel', { has: page.locator('span.font-display', { hasText: label }) });
   await kpi('Faturamento do mês').getByText('R$ 7.300,00').waitFor();
   await kpi('Despesas do mês').getByText('R$ 2.400,00').waitFor();
   await kpi('Saldo em caixa').getByText('R$ 1.900,00').waitFor();
@@ -139,7 +140,7 @@ await step('financeiro: a receber + saldo disponível − a pagar no mês e logo
   await kpi('A receber no mês').getByText('R$ 4.500,00').waitFor();
   assert.equal(await page.getByText('Saldo projetado').count(), 0);
   const row = page.locator('tr', { hasText: 'Projeto LP' });
-  await row.locator('img').waitFor({ state: 'attached' }).catch(() => {});
+  await page.locator('tr', { hasText: 'Flash Pizzaria' }).locator('img').waitFor({ state: 'attached' });
   await row.getByText('Casa Vértice').waitFor();
   await page.getByRole('heading', { name: 'Pró-labore dos sócios' }).waitFor();
   // Sócio clicável: abre o detalhe do pró-labore.

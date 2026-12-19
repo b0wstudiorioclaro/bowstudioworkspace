@@ -5,8 +5,8 @@ import { useRecords } from '@/hooks/useRecords';
 import type { Task, WorkStatus } from '@/types';
 
 /** Demandas com atualização ao vivo e ações comuns (status com reversão, exclusão com confirmação). */
-export function useTasks() {
-  const records = useRecords<Task>('tasks', { order: { column: 'deadline', ascending: true }, realtime: true });
+export function useTasks(includeArchived = false) {
+  const records = useRecords<Task>('tasks', { order: { column: 'deadline', ascending: true }, realtime: true, includeArchived });
   const { user } = useAuth();
   const notify = useToast();
   const confirm = useConfirm();

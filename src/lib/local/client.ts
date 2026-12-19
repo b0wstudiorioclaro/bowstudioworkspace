@@ -1,6 +1,9 @@
 // Cliente local: SQLite (sql.js) no navegador com a mesma interface do cliente Supabase usada pelas telas.
 // O arquivo do banco fica salvo no IndexedDB deste navegador.
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
+import { signatureDeadline, validSigner } from '@/utils/domain';
+import { permissionsFor } from '@/utils/permissions';
+import type { Contract, Membership } from '@/types';
 import { ADDED_COLUMNS, AUDITED, BOOL_COLUMNS, DDL, EMBED_KEYS, JSON_COLUMNS, PRIMARY_KEY, SCHEMA_VERSION } from '@/lib/local/schema';
 
 type Row = Record<string, unknown>;
@@ -45,8 +48,19 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
 
   const sqlConfig = () => (options.wasmUrl ? { locateFile: () => options.wasmUrl! } : undefined) as Parameters<typeof initSqlJs>[0];
 
+  const engine = initSqlJs(sqlConfig());
+  async function reloadSaved() {
+    const SQL = await engine;
+    const bytes = await idb<Uint8Array>('readonly', store => store.get(FILE));
+    if (!bytes || pendingTables.size) return;
+    const next = new SQL.Database(bytes);
+    if (!next.exec("SELECT 1 FROM meta WHERE key='schema' AND value='" + SCHEMA_VERSION + "'").length) { next.close(); return; }
+    db.close(); db = next;
+    db.exec('PRAGMA foreign_keys = ON');
+  }
+
   async function boot() {
-    const SQL = await initSqlJs(sqlConfig());
+    const SQL = await engine;
     const saved = options.initial || await idb<Uint8Array>('readonly', store => store.get(FILE)).catch(() => undefined);
     db = saved ? new SQL.Database(saved) : new SQL.Database();
     db.exec(DDL); upgradeSchema();
@@ -55,8 +69,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
     for (const row of all('SELECT path, data_url FROM files')) files.set(String(row.path), String(row.data_url));
     broadcast?.addEventListener('message', async event => {
       // Outra aba gravou: recarrega o arquivo e avisa as telas.
-      const bytes = await idb<Uint8Array>('readonly', store => store.get(FILE));
-      if (bytes) { db.close(); db = new SQL.Database(bytes); db.exec('PRAGMA foreign_keys = ON'); }
+      await reloadSaved();
       for (const table of (event.data?.tables as string[]) || []) listeners.get(table)?.forEach(fn => fn());
     });
   }
@@ -76,9 +89,15 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
     clearTimeout(saveTimer);
     const tables = [...pendingTables];
     pendingTables = new Set();
-    await idb('readwrite', store => store.put(db.export(), FILE));
+    await idb('readwrite', store => store.put(exportBytes(), FILE));
     broadcast?.postMessage({ tables });
   };
+  // sql.js reabre o arquivo ao exportar e perde os PRAGMAs da conexão.
+  function exportBytes() {
+    const bytes = db.export();
+    db.exec('PRAGMA foreign_keys = ON');
+    return bytes;
+  }
   const changed = (tables: string[]) => {
     tables.forEach(table => pendingTables.add(table));
     clearTimeout(saveTimer);
@@ -112,6 +131,10 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
 
   const session = () => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as { user: { id: string; email: string } } | null; } catch { return null; } };
   const currentUser = () => session()?.user.id || null;
+  const access = (orgId: string) => {
+    const member = one("SELECT role, access FROM organization_members WHERE user_id = ? AND organization_id = ? AND status = 'active'", [currentUser(), orgId]);
+    return permissionsFor(member ? fromSql('organization_members', member) as unknown as Membership : null);
+  };
   const audit = (table: string, action: string, row: Row) => {
     if (!AUDITED.includes(table) || !row.organization_id) return;
     db.run('INSERT INTO audit_logs (organization_id, user_id, action, entity_type, entity_id, summary) VALUES (?, ?, ?, ?, ?, ?)',
@@ -129,6 +152,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
     for (const [table, column, definition] of ADDED_COLUMNS) {
       if (!all(`PRAGMA table_info(${table})`).some(row => row.name === column)) db.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
     }
+    db.run('CREATE UNIQUE INDEX IF NOT EXISTS one_task_per_node ON tasks(mind_node_id) WHERE mind_node_id IS NOT NULL');
   }
 
   async function seed() {
@@ -210,11 +234,17 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
       await ready;
       try {
         const table = this.table;
+        if (table === 'contract_links') throw new LocalError('Acesso restrito.');
+        const area = table === 'contracts' ? 'financeiro' : ['mind_maps', 'mind_nodes'].includes(table) ? 'demandas' : null;
         const valid = new Set(columnsOf(table));
         if (!valid.size) return { data: null, error: new LocalError(`Tabela ${table} não existe.`) };
         const key = PRIMARY_KEY[table] || 'id';
         if (this.mode === 'select') {
           const { sql, params } = this.where();
+          if (area) {
+            const org = this.filters.find(([column]) => column === 'organization_id')?.[1];
+            if (!org || !access(String(org)).view(area)) throw new LocalError('Acesso restrito.');
+          }
           if (this.countOnly) return { data: null, error: null, count: Number(one(`SELECT COUNT(*) AS n FROM ${table}${sql}`, params)?.n || 0) };
           const order = this.sort.filter(([column]) => valid.has(column)).map(([column, asc]) => `"${column}" IS NULL, "${column}" ${asc ? 'ASC' : 'DESC'}`).join(', ');
           return this.finish(this.project(all(`SELECT * FROM ${table}${sql}${order ? ` ORDER BY ${order}` : ''}${this.max ? ` LIMIT ${Math.floor(this.max)}` : ''}`, params)));
@@ -225,6 +255,9 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
           if (this.mode === 'insert' || this.mode === 'upsert') {
             for (const input of this.payload) {
               const row: Row = { ...input };
+              if (area && (this.mode === 'upsert' || !access(String(row.organization_id)).edit(area))) throw new LocalError('Acesso restrito.');
+              if (table === 'mind_nodes' && !row.parent_id) throw new LocalError('Informe o tópico pai.');
+              if (table === 'contracts' && ['contract_status','history','link_until','signature','signer_name','signer_email','signed_at'].some(key => key in row)) throw new LocalError('Crie um rascunho.');
               if (valid.has('id') && !row.id && key === 'id') row.id = uuid();
               if (table === 'briefings' && !row.token) row.token = token();
               if (table === 'invitations') { row.token ||= uuid(); row.expires_at ||= new Date(Date.now() + 14 * 864e5).toISOString(); }
@@ -246,8 +279,15 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
             const { sql, params } = this.where();
             if (!sql) throw new LocalError('Operação sem filtro bloqueada.');
             const targets = all(`SELECT * FROM ${table}${sql}`, params);
+            if (area && targets.some(row => !access(String(row.organization_id)).edit(area))) throw new LocalError('Acesso restrito.');
+            if (table === 'mind_nodes' && this.mode === 'delete' && targets.some(row => !row.parent_id)) throw new LocalError('Exclua o mapa para remover a raiz.');
             if (this.mode === 'update') {
               const values = { ...this.payload[0] };
+              if (table === 'contracts' && (targets.some(row => row.contract_status !== 'pendente') ||
+                Object.keys(values).some(key => !['title','company_name','client_id','client_name','contract_value','payment_method','body','expires_at','attachment_name','attachment_data'].includes(key)))) {
+                throw new LocalError('Só é possível editar rascunhos.');
+              }
+              if (area && ['organization_id','map_id','parent_id'].some(key => key in values)) throw new LocalError('Vínculo inválido.');
               if (valid.has('updated_at')) values.updated_at = now();
               const cols = Object.keys(values).filter(column => valid.has(column) && column !== key);
               if (cols.length) db.run(`UPDATE ${table} SET ${cols.map(column => `"${column}" = ?`).join(', ')}${sql}`, [...cols.map(column => toSql(table, column, values[column])), ...params]);
@@ -260,7 +300,8 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
           }
           db.exec('COMMIT');
         } catch (error) { db.exec('ROLLBACK'); throw error; }
-        changed([table, 'audit_logs', 'notifications']);
+        const related = table === 'mind_maps' ? ['mind_nodes', 'tasks'] : table === 'mind_nodes' ? ['mind_maps', 'tasks'] : [];
+        changed([table, ...related, 'audit_logs', 'notifications']);
         return this.returning || this.shape !== 'many' ? this.finish(this.project(written)) : { data: null, error: null };
       } catch (error) { return { data: null, error: error instanceof LocalError ? error : sqlError(error) }; }
     }
@@ -268,7 +309,68 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
   }
 
   // Funções do banco (equivalentes às RPCs do Supabase) -------------------------------------------
+  const linkedContract = (key: unknown) => {
+    const row = one(`SELECT c.* FROM contracts c JOIN contract_links l ON c.id = l.contract_id
+      WHERE l.token = ? AND c.contract_status = 'enviado' AND c.link_until > ?`, [String(key), now()]);
+    return row ? fromSql('contracts', row) as unknown as Contract : null;
+  };
+  const recordEvent = (item: Contract, kind: Contract['history'][number]['kind']) => {
+    const at = now();
+    db.run('UPDATE contracts SET history = ?, updated_at = ? WHERE id = ?', [JSON.stringify([...item.history, { kind, at }]), at, item.id]);
+  };
   const rpcs: Record<string, (args: Row) => unknown> = {
+    manage_contract: ({ contract_id, command, expected_at, signed_on }) => {
+      const row = one('SELECT * FROM contracts WHERE id = ?', [String(contract_id)]);
+      if (!row || !access(String(row.organization_id)).editFinance) throw new LocalError('Contrato indisponível.');
+      const item = fromSql('contracts', row) as unknown as Contract;
+      if (item.updated_at !== expected_at) throw new LocalError('O contrato mudou. Atualize a página e confira a versão.');
+      const { id, contract_status: status } = item;
+      let link = null;
+      if (command === 'send' && (status === 'pendente' || status === 'enviado')) {
+        if (!item.body.trim() && !item.attachment_name) throw new LocalError('Inclua o texto ou o arquivo do contrato.');
+        const until = signatureDeadline(item.expires_at, new Date());
+        if (until <= now()) throw new LocalError('A vigência já terminou.');
+        if (item.link_until && item.link_until > now()) return one('SELECT token FROM contract_links WHERE contract_id = ?', [id]).token;
+        link = uuid();
+        db.run('INSERT OR REPLACE INTO contract_links(contract_id, token) VALUES (?, ?)', [id, link]);
+        db.run("UPDATE contracts SET contract_status = 'enviado', link_until = ? WHERE id = ?", [until, id]);
+      } else if (command === 'revoke' && status === 'enviado') {
+        db.run('DELETE FROM contract_links WHERE contract_id = ?', [id]);
+        db.run("UPDATE contracts SET contract_status = 'pendente', link_until = NULL WHERE id = ?", [id]);
+      } else if (command === 'register' && status === 'pendente') {
+        const day = String(signed_on);
+        const todaySP = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+        if (!item.attachment_name || !/^\d{4}-\d\d-\d\d$/.test(day) || day > todaySP || (item.expires_at && day > item.expires_at)) {
+          throw new LocalError('Anexe o original assinado e informe uma data válida.');
+        }
+        db.run("UPDATE contracts SET contract_status = 'assinado', signed_at = ? WHERE id = ?", [day + 'T15:00:00Z', id]);
+      } else if (command === 'close' && status === 'assinado') {
+        db.run("UPDATE contracts SET contract_status = 'encerrado' WHERE id = ?", [id]);
+      } else throw new LocalError('Ação indisponível para esta versão do contrato.');
+      recordEvent(item, command);
+      return link;
+    },
+    get_public_contract: ({ share_token }) => {
+      const item = linkedContract(share_token);
+      if (!item) return null;
+      if (item.history.at(-1)?.kind === 'send') recordEvent(item, 'view');
+      const { id, title, company_name, client_name, contract_value, payment_method, body, expires_at, attachment_name, attachment_data } = item;
+      return { id, title, company_name, client_name, contract_value, payment_method, body, expires_at, attachment_name, attachment_data };
+    },
+    sign_contract: ({ share_token, full_name, email, accepted, drawing }) => {
+      if (!validSigner(String(full_name ?? ''), String(email ?? ''), accepted === true) ||
+        (drawing != null && (String(drawing).length > 180000 || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(String(drawing))))) {
+        throw new LocalError('Confira o nome, o e-mail e o aceite.');
+      }
+      const item = linkedContract(share_token);
+      if (!item) throw new LocalError('Link indisponível ou já utilizado.');
+      const at = now();
+      db.run('DELETE FROM contract_links WHERE contract_id = ?', [item.id]);
+      db.run(`UPDATE contracts SET contract_status = 'assinado', link_until = NULL, signed_at = ?, signer_name = ?, signer_email = ?, signature = ? WHERE id = ?`,
+        [at, String(full_name).trim(), String(email).trim(), drawing ? String(drawing) : null, item.id]);
+      recordEvent(item, 'sign');
+      return at;
+    },
     create_organization: ({ org_name }) => {
       const user = currentUser(); if (!user) throw new LocalError('Entre para criar a organização.');
       const id = uuid(); const person = one('SELECT full_name FROM profiles WHERE id = ?', [user])?.full_name || 'Owner';
@@ -330,22 +432,41 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
     return value;
   };
 
+  const runRpc = async (name: string, args: Row): Promise<Result> => {
+    const contract = name.endsWith('_contract');
+    // Só as funções com hash de senha são assíncronas. Não ceda a conexão no meio de uma transação.
+    const transactional = !['local_create_user', 'local_reset_password'].includes(name);
+    try {
+      if (contract && !options.initial) {
+        if (pendingTables.size) await flush();
+        await reloadSaved();
+      }
+      const changes = () => one('SELECT total_changes() AS n').n;
+      const before = changes();
+      if (transactional) db.exec('BEGIN');
+      const data = transactional ? rpcs[name](args) : await rpcs[name](args);
+      if (transactional) db.exec('COMMIT');
+      if (!contract || changes() !== before) {
+        changed(contract ? ['contracts'] : ['organizations', 'organization_members', 'team_members', 'briefings', 'briefing_responses', 'notifications', 'invitations', 'users']);
+        await flush();
+      }
+      return { data: data ?? null, error: null };
+    } catch (error) {
+      if (transactional) { try { db.exec('ROLLBACK'); } catch { /* já encerrada */ } }
+      return { data: null, error: error instanceof LocalError ? error : sqlError(error) };
+    }
+  };
   const client = {
     local: true as const,
     from: (table: string) => new Query(table),
     rpc: async (name: string, args: Row = {}): Promise<Result> => {
       await ready;
       if (!rpcs[name]) return { data: null, error: new LocalError(`Função ${name} indisponível no modo local.`) };
-      // Funções com hash de senha são assíncronas: rodam sem transação aberta para não travar outras consultas.
-      const transactional = !['local_create_user', 'local_reset_password'].includes(name);
-      try {
-        if (transactional) db.exec('BEGIN');
-        const data = await rpcs[name](args);
-        if (transactional) db.exec('COMMIT');
-        changed(['organizations', 'organization_members', 'team_members', 'briefings', 'briefing_responses', 'notifications', 'invitations', 'users']);
-        await flush();
-        return { data: data ?? null, error: null };
-      } catch (error) { if (transactional) { try { db.exec('ROLLBACK'); } catch { /* já encerrada */ } } return { data: null, error: error instanceof LocalError ? error : sqlError(error) }; }
+      // Abertura, revogação e assinatura em abas diferentes precisam comparar a última versão persistida.
+      if (name.endsWith('_contract') && typeof navigator !== 'undefined' && navigator.locks) {
+        return navigator.locks.request('bow-contracts', () => runRpc(name, args));
+      }
+      return runRpc(name, args);
     },
     channel: (name: string) => {
       const subscriptions: Array<[string, () => void]> = [];
@@ -423,14 +544,17 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
       })
     },
     /** Arquivo .sqlite completo, para backup ou para levar a outro computador. */
-    exportDatabase: async () => { await ready; return db.export(); },
+    exportDatabase: async () => { await ready; return exportBytes(); },
     importDatabase: async (bytes: Uint8Array) => {
       await ready;
-      const SQL = await initSqlJs(sqlConfig());
+      const SQL = await engine;
       const next = new SQL.Database(bytes);
       if (!next.exec("SELECT name FROM sqlite_master WHERE name = 'organizations'").length) throw new LocalError('Este arquivo não é um banco do BØW Studio.');
       db.close(); db = next; db.exec(DDL); upgradeSchema();
-      await idb('readwrite', store => store.put(db.export(), FILE));
+      db.run('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)', ['schema', String(SCHEMA_VERSION)]);
+      files.clear();
+      for (const row of all('SELECT path, data_url FROM files')) files.set(String(row.path), String(row.data_url));
+      await idb('readwrite', store => store.put(exportBytes(), FILE));
       broadcast?.postMessage({ tables: [] });
     },
     ready

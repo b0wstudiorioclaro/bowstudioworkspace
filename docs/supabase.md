@@ -16,6 +16,16 @@ No painel do projeto, abra **SQL Editor** e rode, **nesta ordem**, o conteúdo d
 3. `20261208000300_functions.sql`
 4. `20261211000100_access_by_area.sql`
 5. `20261212000100_grants.sql` (dá às pessoas logadas acesso às tabelas, que o RLS filtra; projetos novos do Supabase não liberam isso sozinhos)
+6. `20261212000200_contract_status.sql`
+7. `20261214000100_client_files.sql`
+8. `20261219000100_mind_maps.sql`
+9. `20261219000200_contracts.sql`
+
+Em uma instalação existente, confira o histórico e aplique apenas as migrações pendentes em ordem antes de liberar a interface. O envio do código ao GitHub não executa as migrações do Postgres. A versão local atualiza o SQLite na abertura.
+
+Os documentos da aba Contratos ficam em `contracts`, separados de `client_contracts` e do armazenamento compartilhado de arquivos de clientes. A migração mantém os registros de cobrança intactos. Os links ficam fora das tabelas públicas e do backup JSON. As funções de consulta e aceite recebem o token do link. Somente quem edita o Financeiro pode gerar ou revogar um link.
+
+Os mapas usam `mind_maps` e `mind_nodes`. A coluna opcional `tasks.mind_node_id` identifica o tópico de origem das demandas criadas pelo editor. A migração mantém as demandas existentes sem vínculo com tópicos.
 
 Pelo terminal, a alternativa é a CLI: `npx supabase login`, `npx supabase link --project-ref <id-do-projeto>` e `npx supabase db push`.
 

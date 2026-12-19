@@ -78,7 +78,7 @@ export default function ClientDetailPage() {
     .filter(([, , show]) => show).map(([value, label]) => ({ value, label }));
 
   const destroy = async () => {
-    if (!await confirm({ title: 'Excluir cliente?', message: `“${client.name}” será excluído com o contrato e os arquivos. Projetos, demandas e lançamentos continuam no sistema, sem o vínculo com o cliente.` })) return;
+    if (!await confirm({ title: 'Excluir cliente?', message: `“${client.name}” será excluído com os arquivos e dados de cobrança do cadastro. Os documentos da aba Contratos, projetos, demandas e lançamentos continuam no sistema, sem o vínculo com o cliente.` })) return;
     const { error } = await supabase.from('clients').delete().eq('id', client.id).eq('organization_id', orgId);
     if (error) { notify(friendlyError(error), { error: true }); return; }
     emitChange('clients'); emitChange('projects'); emitChange('tasks'); emitChange('transactions');
@@ -166,7 +166,7 @@ export default function ClientDetailPage() {
             </dl>
           </Panel>
           {can.finance && (
-            <Panel title="Financeiro e contrato">
+            <Panel title="Financeiro e contrato" actions={<Link className="btn" to={'/contratos?cliente=' + id}><FileText size={16} />Ver contratos</Link>}>
               <dl className="grid gap-4 sm:grid-cols-2">
                 {row('Valor contratado', contract?.contract_value != null ? `${money(contract.contract_value)}${client.category !== 'projeto' ? ' por mês' : ''}` : null)}
                 {row('Meio de pagamento', contract?.payment_method)}

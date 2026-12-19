@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 const BASE = process.env.BOW_TEST_URL || 'http://127.0.0.1:4300/';
 const OUT = 'artifacts/responsivo';
 const WIDTHS = [360, 390, 768, 1024, 1366, 1440, 1920];
-const ROUTES = ['/', '/quadro', '/clientes', '/briefings', '/projetos', '/demandas', '/calendario', '/aprovacoes', '/social', '/trafego', '/landing-pages', '/crm', '/financeiro', '/relatorios', '/equipe', '/notificacoes', '/configuracoes', '/perfil'];
+const ROUTES = ['/', '/quadro', '/clientes', '/briefings', '/projetos', '/mapa-mental', '/demandas', '/calendario', '/aprovacoes', '/social', '/trafego', '/landing-pages', '/contratos', '/crm', '/financeiro', '/relatorios', '/equipe', '/notificacoes', '/configuracoes', '/perfil'];
 mkdirSync(OUT, { recursive: true });
 
 const browser = await chromium.launch(process.env.BOW_CHROME ? { executablePath: process.env.BOW_CHROME } : {});

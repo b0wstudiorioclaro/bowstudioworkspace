@@ -1,4 +1,4 @@
-import { BarChart3, Bell, Briefcase, CalendarDays, ClipboardList, Columns3, FileCheck2, FolderKanban, Globe, Image, LayoutGrid, ListTodo, Settings, Target, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
+import { BarChart3, Bell, Briefcase, CalendarDays, ClipboardList, Columns3, FileCheck2, FileSignature, FolderKanban, Globe, Image, LayoutGrid, ListTodo, Network, Settings, Target, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
 import type { Area, Permissions } from '@/utils/permissions';
 
 export interface NavItem { to: string; label: string; icon: LucideIcon; allowed: (can: Permissions) => boolean }
@@ -17,6 +17,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/clientes', label: 'Clientes', icon: Users, allowed: area('clientes') },
     { to: '/briefings', label: 'Briefings', icon: ClipboardList, allowed: area('briefings') },
     { to: '/projetos', label: 'Projetos', icon: FolderKanban, allowed: areaOrClient('demandas') },
+    { to: '/mapa-mental', label: 'Mapa mental', icon: Network, allowed: area('demandas') },
     // Quem não tem a área ainda vê as demandas atribuídas a si.
     { to: '/demandas', label: 'Demandas', icon: ListTodo, allowed: everyone },
     { to: '/calendario', label: 'Calendário', icon: CalendarDays, allowed: area('agenda') },
@@ -27,6 +28,7 @@ export const NAVIGATION: NavGroup[] = [
     { to: '/trafego', label: 'Tráfego Pago', icon: Target, allowed: areaOrClient('trafego') },
     { to: '/landing-pages', label: 'Landing Pages', icon: Globe, allowed: areaOrClient('landing') },
     { to: '/propostas', label: 'Propostas', icon: FileCheck2, allowed: area('briefings') },
+    { to: '/contratos', label: 'Contratos', icon: FileSignature, allowed: area('financeiro') },
     { to: '/crm', label: 'CRM Comercial', icon: Briefcase, allowed: area('crm') }
   ] },
   { label: 'Financeiro', items: [

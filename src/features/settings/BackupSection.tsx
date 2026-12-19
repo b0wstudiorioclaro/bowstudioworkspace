@@ -22,13 +22,13 @@ export function BackupSection() {
 
   const exportBackup = async () => {
     setProgress('Exportando');
-    try { await downloadBackup(orgId); notify('Backup baixado'); }
+    try { await downloadBackup(orgId, can); notify('Backup baixado'); }
     finally { setProgress(''); }
   };
 
   // Modo local: o arquivo .sqlite completo leva todos os dados para outro computador.
   const exportSqlite = async () => {
-    if (!localClient) return;
+    if (!localClient || !can.owner) return;
     const bytes = await localClient.exportDatabase();
     downloadBlob(`bow-studio-${new Date().toISOString().slice(0, 10)}.sqlite`, new Blob([bytes as BlobPart], { type: 'application/vnd.sqlite3' }));
     notify('Banco SQLite baixado');
@@ -64,7 +64,7 @@ export function BackupSection() {
       <p className="text-[var(--muted)]">Antes de importar, baixe um backup. A importação aceita o backup JSON do sistema anterior (v7), a exportação v8 e a exportação do Realtime Database.{!can.finance && ' Seu perfil não importa dados financeiros.'}</p>
       <div className="flex flex-wrap gap-2">
         <Button icon={<Download size={16} />} onClick={exportBackup} loading={progress === 'Exportando'}>Baixar backup (.json)</Button>
-        {localClient && <Button icon={<Download size={16} />} onClick={exportSqlite}>Baixar banco (.sqlite)</Button>}
+        {localClient && can.owner && <Button icon={<Download size={16} />} onClick={exportSqlite}>Baixar banco (.sqlite)</Button>}
         {localClient && can.owner && <label className="btn cursor-pointer"><Upload size={16} aria-hidden />Restaurar .sqlite<input type="file" accept=".sqlite,.db,application/vnd.sqlite3,application/octet-stream" className="sr-only" onChange={restoreSqlite} /></label>}
         {can.admin && <label className="btn btn-primary cursor-pointer"><Upload size={16} aria-hidden />Importar backup anterior<input type="file" accept="application/json,.json" className="sr-only" onChange={importFile} disabled={Boolean(progress)} /></label>}
       </div>

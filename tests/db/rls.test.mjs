@@ -197,6 +197,86 @@ await check('arquivos do cliente: a equipe lê, só quem edita Clientes grava e 
   await fails(as(owner, `insert into public.client_files (organization_id, client_id, name, kind) values ($1, $2, 'Vazio', 'file')`, [orgA, client.id]), /client_files_target/);
 });
 
+await check('mapas e tópicos respeitam organização, projeto, área e vínculo único com demanda', async () => {
+  const [map] = await as(colab, "insert into mind_maps(organization_id, title, project_id) values ($1, 'Escopo', $2) returning id", [orgA, project.id]);
+  const [root] = await as(colab, 'select * from mind_nodes where map_id = $1', [map.id]);
+  assert.equal(root.title, 'Escopo');
+  for (const who of [ownerB, clientUser, limited, null]) {
+    assert.equal((await as(who, 'select * from mind_nodes').catch(() => [])).length, 0);
+    assert.equal((await as(who, 'select * from mind_maps').catch(() => [])).length, 0);
+  }
+  await fails(as(ownerB, "insert into mind_maps(organization_id,title,project_id) values ($1,'Invasão',$2)", [orgB, project.id]), /Projeto indisponível/);
+  const [node] = await as(colab, "insert into mind_nodes(organization_id,map_id,parent_id,title) values ($1,$2,$3,'Site') returning id", [orgA, map.id, root.id]);
+  await as(colab, "update mind_nodes set color='blue',note='Início' where id=$1", [node.id]);
+  await fails(as(colab, 'update mind_nodes set parent_id = null where id=$1', [node.id]), /permission/);
+  await fails(as(ownerB, "insert into tasks(organization_id,title,mind_node_id) values ($1,'Tarefa',$2)", [orgB, node.id]), /indisponível/);
+  const [task] = await as(colab, "insert into tasks(organization_id,title,mind_node_id) values ($1,'Site',$2) returning id", [orgA, node.id]);
+  await fails(as(colab, "insert into tasks(organization_id,title,mind_node_id) values ($1,'Cópia',$2)", [orgA, node.id]), /unique/);
+  assert.equal((await as(colab, 'delete from mind_nodes where id=$1 returning id', [root.id])).length, 0);
+  await as(colab, 'delete from mind_maps where id=$1', [map.id]);
+  assert.equal((await as(owner, 'select * from mind_nodes where map_id=$1', [map.id])).length, 0);
+  assert.equal((await as(owner, 'select mind_node_id from tasks where id=$1', [task.id]))[0].mind_node_id, null);
+});
+
+await check('contrato restrito ao Financeiro, link revogável, versão imutável e aceite único', async () => {
+  const create = (org, who) => as(who, "insert into contracts(organization_id,client_id,title,client_name,company_name,contract_value,body) values ($1,$2,'Site','Norte','Estúdio',4800,'Escopo') returning *", [org, client.id]);
+  const [doc] = await create(orgA, finance);
+  const act = async (command, who = finance) => (await as(who, 'select manage_contract(id, $1, updated_at) token from contracts where id=$2', [command, doc.id]))[0].token;
+  for (const who of [colab, ownerB, clientUser, null]) {
+    assert.equal((await as(who, 'select * from contracts').catch(() => [])).length, 0);
+    await fails(as(who, "select manage_contract($1,'send',$2)", [doc.id, doc.updated_at]), /indisponível|permission/);
+  }
+  await fails(create(orgB, ownerB), /Cliente indisponível/);
+  assert.equal((await as(manager, 'select * from contracts')).length, 1);
+  await fails(act('send', manager), /indisponível/);
+  await fails(as(owner, "update contracts set contract_status='assinado'"), /permission/);
+  const first = await act('send');
+  assert.equal(await act('send'), first);
+  assert.equal((await as(owner, "update contracts set body='alterado' returning id")).length, 0);
+  await act('revoke');
+  const read = async key => (await as(null, 'select get_public_contract($1) doc', [key]))[0].doc;
+  assert.equal(await read(first), null);
+  const token = await act('send');
+  assert.notEqual(token, first);
+  const info = await read(token);
+  assert.equal(info.body, 'Escopo');
+  for (const key of ['history','client_id','organization_id','signer_email','link_until']) assert.ok(!(key in info));
+  const sign = (key, accepted) => as(null, "select sign_contract($1,'Clara Norte','clara@norte.test',$2)", [key, accepted]);
+  await fails(sign(first, true), /indisponível/);
+  await fails(sign(token, false), /aceite/);
+  await sign(token, true);
+  await fails(sign(token, true), /indisponível/);
+  assert.equal(await read(token), null);
+  const [signed] = await as(owner, 'select * from contracts where id=$1', [doc.id]);
+  assert.equal(signed.signer_name, 'Clara Norte');
+  assert.equal(signed.contract_status, 'assinado');
+  assert.deepEqual(signed.history.map(item => item.kind), ['send','revoke','send','view','sign']);
+  assert.equal((await as(owner, "update contracts set client_name='Outra' returning id")).length, 0);
+  await act('close');
+  await fails(act('send'), /indisponível/);
+  const [second] = await create(orgA, owner);
+  await as(owner, "select manage_contract(id,'send',updated_at) from contracts where id=$1", [second.id]);
+  await db.query("update contracts set link_until=now()-interval '1 day' where id=$1", [second.id]);
+  const expired = (await db.query('select token from app.contract_links where contract_id=$1', [second.id])).rows[0].token;
+  assert.equal(await read(expired), null);
+  await fails(sign(expired, true), /indisponível/);
+});
+
+await check('arquivo original e assinatura externa preservados após desvincular o cliente', async () => {
+  const [account] = await as(owner, "insert into clients(organization_id,name) values ($1,'Cliente temporário') returning id", [orgA]);
+  const [item] = await as(owner, `insert into contracts(organization_id,client_id,title,company_name,client_name,contract_value,attachment_name,attachment_data)
+    values ($1,$2,'Identidade','Estúdio','Cliente temporário',3000,'original.pdf','JVBERi0xLjQ=') returning id, updated_at`, [orgA, account.id]);
+  await fails(as(owner, "select manage_contract(id, 'register', updated_at, current_date + 1) from contracts where id = $1", [item.id]), /data válida/);
+  await as(owner, "select manage_contract(id, 'register', updated_at, current_date - 1) from contracts where id = $1", [item.id]);
+  await as(owner, 'delete from clients where id=$1', [account.id]);
+  const [copy] = await as(finance, 'select * from contracts where id=$1', [item.id]);
+  assert.equal(copy.client_id, null);
+  assert.equal(copy.client_name, 'Cliente temporário');
+  assert.equal(copy.contract_status, 'assinado');
+  assert.equal(copy.attachment_data, 'JVBERi0xLjQ=');
+  assert.equal(copy.signer_email, null);
+});
+
 for (const [status, name] of results) console.log(`${status === 'ok' ? '✔' : '✖'} ${name}`);
 const failed = results.filter(([status]) => status !== 'ok').length;
 console.log(`\n${results.length - failed}/${results.length} verificações passaram.`);

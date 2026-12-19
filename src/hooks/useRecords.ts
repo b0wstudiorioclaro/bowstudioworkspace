@@ -110,14 +110,21 @@ export function useRecords<T extends { id: string }>(table: string, options: Opt
     emitChange(table);
     return row;
   };
-  const update = async (id: string, values: Partial<T>) => {
+  const update = async (id: string, values: Partial<T>, expectedAt?: string) => {
     const previous = latest.current.find(row => row.id === id);
     setRows(current => current.map(row => row.id === id ? { ...row, ...values } : row));
-    const { error: failure } = await supabase.from(table).update(values as never).eq('id', id).eq('organization_id', orgId);
+    const request = supabase.from(table).update(values as never).eq('id', id).eq('organization_id', orgId);
+    const result = expectedAt ? await request.eq('updated_at', expectedAt).select('id,updated_at').maybeSingle() : await request;
+    const failure = result.error || (expectedAt && !result.data ? new Error('O registro mudou. Confira a versão atual antes de salvar.') : null);
     if (failure) {
       // Reverte só o registro alterado, sem desfazer outras mudanças que chegaram nesse meio-tempo.
       if (previous) setRows(current => current.map(row => row.id === id ? previous : row));
+      if (expectedAt) void reload();
       throw new Error(friendlyError(failure));
+    }
+    if (expectedAt && result.data) {
+      const updated = result.data as { updated_at: string };
+      setRows(current => current.map(row => row.id === id ? { ...row, updated_at: updated.updated_at } : row));
     }
     emitChange(table);
   };

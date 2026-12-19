@@ -36,6 +36,8 @@ const messages: Record<string, string> = {
   'access_denied': 'O login com Google foi cancelado.',
   // Coluna nova ainda sem a migração aplicada no Supabase.
   "Could not find the 'contract_status' column": 'O banco ainda não tem os campos de situação do contrato. Rode a migração 20261212000200_contract_status.sql no SQL Editor do Supabase.',
+  "Could not find the table 'public.contracts'": 'Aplique a migração de contratos no banco do workspace para acessar os documentos.',
+  "Could not find the table 'public.mind_": 'Aplique a migração de mapas mentais no banco do workspace para acessar os mapas.',
   'Failed to fetch': 'Sem conexão com o servidor. Confira sua internet.',
   'JWT expired': 'Sua sessão expirou. Entre novamente.'
 };

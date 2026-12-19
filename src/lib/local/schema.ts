@@ -4,7 +4,7 @@
 const NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))";
 const base = `id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT ${NOW}, updated_at TEXT NOT NULL DEFAULT ${NOW}`;
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const DDL = `
 PRAGMA foreign_keys = ON;
@@ -36,6 +36,37 @@ CREATE TABLE IF NOT EXISTS finance_settings (organization_id TEXT PRIMARY KEY RE
 CREATE TABLE IF NOT EXISTS notifications (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, user_id TEXT NOT NULL, title TEXT NOT NULL, message TEXT, link TEXT, is_read INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT ${NOW});
 CREATE TABLE IF NOT EXISTS audit_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, organization_id TEXT NOT NULL, user_id TEXT, action TEXT NOT NULL, entity_type TEXT NOT NULL, entity_id TEXT, summary TEXT, created_at TEXT NOT NULL DEFAULT ${NOW});
 CREATE TABLE IF NOT EXISTS files (path TEXT PRIMARY KEY, bucket TEXT NOT NULL, data_url TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT ${NOW});
+CREATE TABLE IF NOT EXISTS contracts (
+  ${base}, client_id TEXT REFERENCES clients(id) ON DELETE SET NULL,
+  title TEXT NOT NULL, company_name TEXT NOT NULL, client_name TEXT NOT NULL,
+  contract_value REAL NOT NULL CHECK(contract_value >= 0), payment_method TEXT NOT NULL DEFAULT '',
+  body TEXT NOT NULL DEFAULT '', attachment_name TEXT, attachment_data TEXT, expires_at TEXT,
+  contract_status TEXT NOT NULL DEFAULT 'pendente', link_until TEXT, signed_at TEXT, signer_name TEXT,
+  signer_email TEXT, signature TEXT, history TEXT NOT NULL DEFAULT '[]'
+);
+CREATE TABLE IF NOT EXISTS contract_links (contract_id TEXT PRIMARY KEY REFERENCES contracts(id) ON DELETE CASCADE, token TEXT UNIQUE NOT NULL);
+CREATE TABLE IF NOT EXISTS mind_maps (
+  ${base}, project_id TEXT REFERENCES projects(id) ON DELETE SET NULL, title TEXT NOT NULL, UNIQUE (organization_id, id)
+);
+CREATE TABLE IF NOT EXISTS mind_nodes (
+  ${base}, map_id TEXT NOT NULL, parent_id TEXT, title TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', color TEXT NOT NULL DEFAULT 'neutral',
+  UNIQUE (map_id, id), FOREIGN KEY (organization_id, map_id) REFERENCES mind_maps (organization_id, id) ON DELETE CASCADE,
+  FOREIGN KEY (map_id, parent_id) REFERENCES mind_nodes (map_id, id) ON DELETE CASCADE, CHECK(id <> parent_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS mind_node_root ON mind_nodes(map_id) WHERE parent_id IS NULL;
+CREATE INDEX IF NOT EXISTS mind_node_parent ON mind_nodes(map_id, parent_id);
+CREATE TRIGGER IF NOT EXISTS map_root AFTER INSERT ON mind_maps BEGIN
+  INSERT INTO mind_nodes(id, organization_id, map_id, title) VALUES (NEW.id, NEW.organization_id, NEW.id, NEW.title);
+END;
+CREATE TRIGGER IF NOT EXISTS map_add_node AFTER INSERT ON mind_nodes WHEN NEW.parent_id IS NOT NULL BEGIN
+  UPDATE mind_maps SET updated_at = ${NOW} WHERE id = NEW.map_id;
+END;
+CREATE TRIGGER IF NOT EXISTS map_edit_node AFTER UPDATE ON mind_nodes BEGIN
+  UPDATE mind_maps SET updated_at = ${NOW} WHERE id = NEW.map_id;
+END;
+CREATE TRIGGER IF NOT EXISTS map_delete_node AFTER DELETE ON mind_nodes BEGIN
+  UPDATE mind_maps SET updated_at = ${NOW} WHERE id = OLD.map_id;
+END;
 `;
 
 /** Colunas novas em bancos locais antigos (versão do esquema em que entraram). Aplicadas na abertura do banco. */
@@ -46,13 +77,14 @@ export const ADDED_COLUMNS: Array<[table: string, column: string, definition: st
   ['invitations', 'access', "TEXT NOT NULL DEFAULT '{}'"],
   ['client_contracts', 'contract_status', "TEXT NOT NULL DEFAULT 'pendente'"],
   ['client_contracts', 'signed_at', 'TEXT'],
-  ['client_contracts', 'expires_at', 'TEXT']
+  ['client_contracts', 'expires_at', 'TEXT'],
+  ['tasks', 'mind_node_id', 'TEXT REFERENCES mind_nodes(id) ON DELETE SET NULL']
 ];
 
 /** Colunas guardadas como JSON e booleanos, por tabela. */
 export const JSON_COLUMNS: Record<string, string[]> = {
   organizations: ['settings'], clients: ['services', 'owner_ids'], projects: ['owner_ids'], tasks: ['checklist', 'editorial'],
-  briefings: ['types'], briefing_responses: ['answers'],
+  briefings: ['types'], briefing_responses: ['answers'], contracts: ['history'],
   organization_members: ['access'], invitations: ['access']
 };
 export const BOOL_COLUMNS: Record<string, string[]> = { organization_members: ['can_view_finance'], invitations: ['can_view_finance'], notifications: ['is_read'] };

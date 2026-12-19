@@ -32,6 +32,9 @@ const SocialPage = lazy(() => import('@/features/social/SocialPage'));
 const TrafficPage = lazy(() => import('@/features/traffic/TrafficPage'));
 const LandingPagesPage = lazy(() => import('@/features/landing/LandingPagesPage'));
 const Proposals = lazy(() => import('@/features/proposals/Proposals'));
+const ContractsPage = lazy(() => import('@/features/contracts/ContractsPage'));
+const SignContractPage = lazy(() => import('@/features/contracts/SignContractPage'));
+const MapsPage = lazy(() => import('@/features/maps/MapsPage'));
 const CrmPage = lazy(() => import('@/features/crm/CrmPage'));
 const FinancePage = lazy(() => import('@/features/finance/FinancePage'));
 const ReportsPage = lazy(() => import('@/features/finance/ReportsPage'));
@@ -81,6 +84,7 @@ function AppRoutes() {
       <Routes>
         <Route path="/p/:slug/:token" element={<Proposals publicView />} />
         <Route path="/b/:token" element={<PublicBriefingPage />} />
+        <Route path="/assinar/:token" element={<SignContractPage />} />
         <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
         <Route path="/criar-conta" element={<PublicOnly><SignupPage /></PublicOnly>} />
         <Route path="/convite/:token" element={<InvitePage />} />
@@ -101,6 +105,8 @@ function AppRoutes() {
           <Route path="trafego" element={<Allow when={routeRule('/trafego')}><TrafficPage /></Allow>} />
           <Route path="landing-pages" element={<Allow when={routeRule('/landing-pages')}><LandingPagesPage /></Allow>} />
           <Route path="propostas" element={<Allow when={routeRule('/propostas')}><Proposals /></Allow>} />
+          <Route path="contratos/:id?" element={<Allow when={routeRule('/contratos')}><ContractsPage /></Allow>} />
+          <Route path="mapa-mental/:id?" element={<Allow when={routeRule('/mapa-mental')}><MapsPage /></Allow>} />
           <Route path="crm" element={<Allow when={routeRule('/crm')}><CrmPage /></Allow>} />
           <Route path="financeiro" element={<Allow when={routeRule('/financeiro')}><FinancePage /></Allow>} />
           <Route path="relatorios" element={<Allow when={routeRule('/relatorios')}><ReportsPage /></Allow>} />

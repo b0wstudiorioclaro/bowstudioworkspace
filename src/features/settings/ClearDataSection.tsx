@@ -17,6 +17,7 @@ const ORDER: Array<{ table: string; label: string }> = [
   { table: 'approvals', label: 'Aprovações' },
   { table: 'task_comments', label: 'Comentários das demandas' },
   { table: 'tasks', label: 'Demandas e conteúdos' },
+  { table: 'mind_maps', label: 'Mapas mentais' },
   { table: 'project_deliverables', label: 'Entregáveis' },
   { table: 'projects', label: 'Projetos' },
   { table: 'briefing_responses', label: 'Respostas de briefings' },
@@ -27,7 +28,8 @@ const ORDER: Array<{ table: string; label: string }> = [
   { table: 'events', label: 'Agenda' },
   { table: 'leads', label: 'CRM' },
   { table: 'transactions', label: 'Lançamentos financeiros' },
-  { table: 'client_contracts', label: 'Contratos' },
+  { table: 'contracts', label: 'Contratos' },
+  { table: 'client_contracts', label: 'Dados de cobrança dos clientes' },
   { table: 'client_files', label: 'Arquivos dos clientes' },
   { table: 'clients', label: 'Clientes' }
 ];
@@ -35,7 +37,7 @@ const WORD = 'LIMPAR';
 
 /** Zera os dados de operação e mantém a plataforma pronta para recomeçar. Só o sócio vê. */
 export function ClearDataSection() {
-  const { orgId } = useCurrentOrg();
+  const { orgId, can } = useCurrentOrg();
   const notify = useToast();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
@@ -45,7 +47,7 @@ export function ClearDataSection() {
 
   const backup = async () => {
     setBackingUp(true);
-    try { await downloadBackup(orgId); notify('Backup baixado'); }
+    try { await downloadBackup(orgId, can); notify('Backup baixado'); }
     finally { setBackingUp(false); }
   };
 
@@ -81,7 +83,7 @@ export function ClearDataSection() {
         <AlertTriangle size={20} className="mt-0.5 shrink-0 text-[var(--red)]" aria-hidden />
         <div className="grid gap-2 text-[14px]">
           <strong>Apaga todos os dados de operação</strong>
-          <p className="text-[var(--muted)] text-pretty">Clientes, contratos, arquivos, projetos, demandas, briefings, agenda, CRM, campanhas, landing pages e lançamentos financeiros. Não dá para desfazer.</p>
+          <p className="text-[var(--muted)] text-pretty">Clientes, contratos, arquivos, projetos, mapas mentais, demandas, briefings, agenda, CRM, campanhas, landing pages e lançamentos financeiros. Não dá para desfazer.</p>
           <p className="text-[var(--muted)] text-pretty">Continuam: a equipe e os acessos, as configurações da organização, as tags, as cores e os dados da nota de cobrança.</p>
         </div>
       </div>

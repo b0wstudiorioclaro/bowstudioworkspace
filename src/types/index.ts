@@ -20,12 +20,30 @@ export interface Invitation extends Row { email: string; role: OrgRole; client_i
 export interface TeamMember extends Row { user_id: string | null; name: string; role_title: string | null; skills: string | null; photo_url: string | null; archived_at: string | null }
 export interface Client extends Row { name: string; company: string | null; email: string | null; phone: string | null; status: 'ativo' | 'pausado' | 'encerrado'; category: 'servico' | 'projeto'; services: string[]; start_date: string | null; logo_url: string | null; notes: string | null; archived_at: string | null }
 export type ContractStatus = 'pendente' | 'enviado' | 'assinado' | 'encerrado';
-export interface ClientContract { client_id: string; organization_id: string; contract_value: number | null; payment_method: string | null; tax_id: string | null; contact_name: string | null; contract_url: string | null; contract_status?: ContractStatus | null; signed_at?: string | null; expires_at?: string | null }
+export interface ContractText {
+  id: string; title: string; company_name: string; client_name: string; contract_value: number;
+  payment_method: string; body: string; expires_at: string | null; attachment_name: string | null;
+  attachment_data?: string | null;
+}
+export interface Signature {
+  signed_at: string | null; signer_name: string | null; signer_email: string | null; signature: string | null;
+}
+export type ContractAction = 'send' | 'revoke' | 'register' | 'close';
+export interface Contract extends Row, ContractText, Signature {
+  client_id: string | null; updated_at: string; contract_status: ContractStatus; link_until: string | null;
+  history: { kind: ContractAction | 'sign' | 'view'; at: string }[];
+}
+export interface MindMap extends Row { title: string; project_id: string | null }
+export type NodeColor = 'neutral' | 'blue' | 'purple' | 'orange' | 'pink' | 'green';
+export interface MindNode extends Row {
+  map_id: string; parent_id: string | null; title: string; note: string; color: NodeColor;
+}
+export interface ClientContract { client_id: string; organization_id: string; contract_value: number | null; payment_method: string | null; tax_id: string | null; contact_name: string | null; contract_url: string | null; contract_file_path?: string | null; contract_status?: ContractStatus | null; signed_at?: string | null; expires_at?: string | null }
 export interface Project extends Row { project_url?: string | null; photo_url?: string | null; client_id: string | null; name: string; description: string | null; category: string | null; status: WorkStatus; priority: Priority; start_date: string | null; deadline: string | null; archived_at: string | null }
 export interface Deliverable extends Row { project_id: string; title: string; status: WorkStatus; due_date: string | null; position: number }
 export interface ChecklistItem { id: string; title: string; done: boolean }
 export interface Editorial { type?: string; stage?: string; copy?: string; scheduled_at?: string; published_at?: string }
-export interface Task extends Row { client_id: string | null; project_id: string | null; deliverable_id: string | null; briefing_id: string | null; assigned_to: string | null; title: string; description: string | null; category: string | null; status: WorkStatus; priority: Priority; deadline: string | null; deadline_time: string | null; checklist: ChecklistItem[]; editorial: Editorial | null; reference_url: string | null; completed_at: string | null; archived_at: string | null }
+export interface Task extends Row { mind_node_id?: string | null; client_id: string | null; project_id: string | null; deliverable_id: string | null; briefing_id: string | null; assigned_to: string | null; title: string; description: string | null; category: string | null; status: WorkStatus; priority: Priority; deadline: string | null; deadline_time: string | null; checklist: ChecklistItem[]; editorial: Editorial | null; reference_url: string | null; completed_at: string | null; archived_at: string | null }
 export interface CalendarEvent extends Row { client_id: string | null; title: string; event_date: string; event_time: string | null; notes: string | null }
 export interface Lead extends Row { company: string; contact: string | null; service: string | null; stage: LeadStage; value: number | null; owner_id: string | null; next_contact: string | null; notes: string | null; client_id: string | null; archived_at: string | null }
 export interface Campaign extends Row { client_id: string | null; name: string; platform: string | null; status: 'ativa' | 'pausada' | 'encerrada' | 'planejada'; start_date: string | null; end_date: string | null; impressions: number | null; clicks: number | null; leads: number | null; conversions: number | null; archived_at: string | null }

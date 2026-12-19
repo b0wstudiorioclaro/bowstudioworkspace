@@ -154,6 +154,59 @@
   .nav-link.active svg { color: var(--accent); }
 }
 
+/* Contratos e mapas mentais */
+@layer components {
+  .studio-cards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 312px), 1fr)); }
+  .studio-card { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; transition: border-color .16s, box-shadow .16s; }
+  .studio-card:hover { border-color: var(--accent-border); box-shadow: var(--shadow-2); }
+  .studio-glyph { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 16px; background: var(--accent-soft); color: var(--accent); }
+  .contract-value { display: grid; align-content: center; gap: 4px; border: 1px solid var(--outline); border-radius: 16px; padding: 16px; background: var(--sheen), var(--surface-2); }
+  .contract-value strong { font: 600 clamp(23px, 2.2vw, 32px)/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+  .contract-timeline li { display: flex; align-items: flex-start; gap: 12px; position: relative; font-weight: 500; }
+  .contract-timeline li:not(:last-child) { padding-bottom: 20px; }
+  .contract-timeline li:not(:last-child)::before { content: ''; position: absolute; top: 24px; bottom: 0; left: 11px; width: 2px; background: var(--line-strong); }
+  .contract-timeline li > span { display: grid; width: 24px; height: 24px; place-items: center; background: var(--accent-soft); color: var(--accent); border-radius: 50%; }
+  .contract-timeline li:last-child > span { color: var(--on-brand); background: var(--brand); }
+
+  .mind-editor h1 { overflow-wrap: anywhere; }
+  .mind-dots { background: radial-gradient(circle, color-mix(in srgb, var(--muted) 22%, transparent) 1px, transparent 1.3px) center / 20px 20px, var(--surface-1); }
+  .mind-board { position: relative; overflow: hidden; background: var(--surface-1); border: 1px solid var(--outline); box-shadow: var(--shadow-1); border-radius: 24px; }
+  .mind-stage { position: relative; height: clamp(380px, 55dvh, 840px); min-width: 0; overflow: hidden; }
+  .mind-viewport { position: absolute; inset: 0; display: flex; overflow: auto; cursor: grab; user-select: none; overscroll-behavior: contain; }
+  .mind-viewport:active { cursor: grabbing; }
+  .mind-plane { flex: none; margin: auto; overflow: clip; }
+  .mind-node { position: absolute; display: flex; align-items: center; justify-content: center; color: var(--ink); border-radius: 18px; background: color-mix(in srgb, var(--node-color) 18%, var(--surface-1)); border: 1px solid color-mix(in srgb, var(--node-color) 65%, var(--surface-1)); box-shadow: var(--shadow-1); }
+  .mind-node[data-color="neutral"] { background: var(--surface-2); border-color: var(--line-strong); }
+  .mind-node.is-root { background: var(--node-color); color: var(--surface-1); border-color: transparent; }
+  .mind-node.is-root[data-color="neutral"] { background: var(--brand); color: var(--on-brand); }
+  .mind-node:hover { border-color: var(--ink); }
+  .mind-node.is-selected { box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--accent), var(--shadow-2); }
+  .mind-topic { flex: 1; min-width: 0; height: 100%; border-radius: inherit; font-size: 14px; line-height: 20px; font-weight: 700; padding: 0 8px; }
+  .mind-topic span { display: block; white-space: nowrap; }
+  .mind-topic:focus-visible, .mind-count:focus-visible { outline-color: var(--ink); outline-offset: 5px; }
+  .mind-count { width: 40px; height: 40px; display: grid; place-items: center; margin-right: 4px; border-radius: 50%; }
+  .mind-count span { min-width: 24px; border-radius: 16px; padding: 0 4px; background: var(--surface-1); color: var(--ink); font-size: 12px; font-weight: 700; line-height: 24px; }
+  .mind-count:hover span, .mind-count[aria-expanded="false"] span { background: var(--ink); color: var(--surface-1); }
+  .mind-flags { position: absolute; top: -13px; right: 2px; display: flex; gap: 4px; color: var(--accent); padding: 4px; border-radius: 16px; border: 1px solid var(--outline); background: var(--surface-1); pointer-events: none; }
+  .mind-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; border-radius: 24px; background: var(--surface-3); border: 1px solid var(--outline); box-shadow: var(--shadow-2); }
+  .mind-toolbar { padding: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; background: var(--surface-3); border-top: 1px solid var(--outline); }
+  .mind-colors { display: flex; align-items: center; }
+  .mind-colors button { width: 36px; height: 40px; display: grid; place-items: center; border-radius: 16px; }
+  .mind-colors span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--surface-1); }
+  .mind-colors button:is(:hover, [aria-pressed="true"]) span { box-shadow: 0 0 0 2px var(--surface-3), 0 0 0 3px var(--ink); }
+  .mind-class[open] { margin: 0; background: var(--bg); color: var(--ink); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; width: 100vw; max-height: none; max-width: none; padding: 0; border: 0; }
+  .mind-class .mind-stage { height: 100%; }
+  body:has(.mind-class[open]) { overflow: hidden; }
+  @media (max-width: 639px) {
+    .mind-stage { height: clamp(300px, 46dvh, 500px); }
+    .mind-zoom { right: 8px; bottom: 8px; }
+    .mind-colors { order: 2; justify-content: center; width: 100%; }
+    .mind-colors button { width: 44px; height: 44px; }
+    .mind-toolbar { padding: 8px; gap: 4px; }
+    .mind-editor .btn:not(.btn-icon) { padding-inline: 12px; }
+  }
+}
+
 @keyframes shimmer { to { background-position: -150% 0; } }
 @keyframes rise-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }

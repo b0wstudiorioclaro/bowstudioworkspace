@@ -1,5 +1,5 @@
 // Regras de negócio portadas de legacy/app/domain.js.
-import type { ClientContract, DisplayStatus, Project, Task, Transaction, WorkStatus, Deliverable } from '@/types';
+import type { ClientContract, Contract, DisplayStatus, Project, Task, Transaction, WorkStatus, Deliverable } from '@/types';
 
 export const iso = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 export const today = () => iso(new Date());
@@ -26,6 +26,22 @@ export function contractState(contract: Pick<ClientContract, 'contract_status' |
   if (status !== 'assinado' || !contract.expires_at) return status;
   if (contract.expires_at < day) return 'vencido';
   return contract.expires_at <= shiftDay(day, 30) ? 'vencendo' : 'assinado';
+}
+
+/** O link vence no primeiro limite entre 14 dias e o fim da vigência em São Paulo. */
+export function signatureDeadline(expires: string | null, now: Date) {
+  const end = expires ? new Date(`${shiftDay(expires, 1)}T00:00:00-03:00`).getTime() : Infinity;
+  return new Date(Math.min(now.getTime() + 14 * 86400000, end)).toISOString();
+}
+
+export function contractStage(contract: Pick<Contract, 'contract_status' | 'expires_at' | 'link_until'>, now = new Date()) {
+  if (contract.contract_status === 'pendente') return 'rascunho';
+  if (contract.contract_status === 'enviado' && contract.link_until && Date.parse(contract.link_until) <= now.getTime()) return 'expirado';
+  return contractState(contract, iso(now));
+}
+
+export function validSigner(name: string, email: string, accepted: boolean) {
+  return accepted && name.trim().length >= 3 && name.trim().length <= 160 && email.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
 /**

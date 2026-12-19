@@ -12,7 +12,7 @@ export type Area = 'demandas' | 'clientes' | 'briefings' | 'agenda' | 'social' |
 export type { AccessMap };
 
 export const AREAS: Array<{ key: Area; label: string; hint: string }> = [
-  { key: 'demandas', label: 'Quadro e demandas', hint: 'Quadro geral, demandas, projetos, entregáveis e aprovações' },
+  { key: 'demandas', label: 'Quadro e demandas', hint: 'Quadro geral, demandas, projetos, mapas mentais, entregáveis e aprovações' },
   { key: 'clientes', label: 'Clientes', hint: 'Cadastro de clientes' },
   { key: 'briefings', label: 'Briefings', hint: 'Links de briefing e respostas' },
   { key: 'agenda', label: 'Calendário', hint: 'Eventos e agenda do estúdio' },
