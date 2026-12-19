@@ -35,6 +35,7 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
   const { user } = useAuth();
   const [media] = useState(() => readMedia(project));
   const [link, setLink] = useState(media.link);
+  const [materials, setMaterials] = useState(media.materials);
   const [photo, setPhoto] = useState(media.photo);
   const [uploading, setUploading] = useState(false);
   const [newName, setNewName] = useState('');
@@ -74,8 +75,9 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
     if (!values.name.trim()) { setError('Informe o nome do projeto.'); return; }
     if (values.deadline && values.start_date && values.deadline < values.start_date) { setError('A entrega precisa ser igual ou posterior ao início.'); return; }
     if (saving || uploading) return;
-    let url: string;
-    try { url = projectUrl(link); } catch { setError('Informe um link válido, como https://exemplo.com.'); return; }
+    let url: string, materialsUrl: string;
+    try { url = projectUrl(link); } catch { setError('Informe um link do projeto válido.'); return; }
+    try { materialsUrl = projectUrl(materials); } catch { setError('Informe um link de materiais válido.'); return; }
     setSaving(true);
     try {
       let clientId = values.client_id;
@@ -86,7 +88,8 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
       }
       const row = {
         name: values.name.trim(), client_id: clientId || null, category: values.category || null, status: values.status as Project['status'],
-        priority: values.priority as Project['priority'], start_date: values.start_date || null, deadline: values.deadline || null, ...mediaFields(isLocalMode, values.description, url, photo)
+        priority: values.priority as Project['priority'], start_date: values.start_date || null, deadline: values.deadline || null,
+        ...mediaFields(isLocalMode, values.description, url, photo, materialsUrl)
       };
       let id = savedId;
       if (id) await api.update(id, row);
@@ -107,7 +110,8 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
           <SelectField label="Cliente" placeholder="Sem cliente" options={clientOptions} value={values.client_id} onChange={event => set('client_id', event.target.value)} />
           <SelectField label="Categoria" placeholder="Sem categoria" options={categoryOptions} value={values.category} onChange={event => set('category', event.target.value)} />
           {values.client_id === 'new' && <TextField className="sm:col-span-2" label="Nome do novo cliente" required value={newName} onChange={event => setNewName(event.target.value)} hint="Salvo em Clientes como projeto pontual. Se o nome já existir, usaremos o cadastro ativo." />}
-          <TextField className="sm:col-span-2" label="Link do projeto" value={link} placeholder="https://" onChange={event => setLink(event.target.value)} />
+          <TextField className="sm:col-span-2" label="Link do projeto" type="url" value={link} placeholder="https://" onChange={event => setLink(event.target.value)} />
+          <TextField className="sm:col-span-2" label="Link de materiais" type="url" value={materials} placeholder="https://" onChange={event => setMaterials(event.target.value)} />
           <div className="flex items-center gap-3 sm:col-span-2">
             <Avatar square size={64} name={values.name || '?'} src={photo || lookups.client(values.client_id)?.logo_url} />
             <div className="grid gap-1">

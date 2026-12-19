@@ -1,3 +1,5 @@
+import type { Project } from '@/types';
+
 export function projectUrl(value: string) {
   const raw = value.trim();
   if (!raw) return '';
@@ -6,28 +8,32 @@ export function projectUrl(value: string) {
   return url.href;
 }
 
-// Compatibility with hosted databases without the two optional SQLite columns.
+function savedUrl(value: string) {
+  try { return projectUrl(value); } catch { return ''; }
+}
+
+// No Supabase, os links e a foto ficam no marcador já usado pelos projetos antigos.
 const marker = '\n<!--bow-project-v1:';
-export function readMedia(project: { description: string | null; project_url?: string | null; photo_url?: string | null } | null) {
+export function readMedia(project: Pick<Project, 'description' | 'project_url' | 'materials_url' | 'photo_url'> | null) {
   const description = project?.description || '';
   const at = description.lastIndexOf(marker);
-  let notes = description, link = project?.project_url || '', photo = project?.photo_url || '';
+  let notes = description, link = project?.project_url || '', materials = project?.materials_url || '', photo = project?.photo_url || '';
   if (at >= 0 && description.endsWith('-->')) {
     try {
       const data = JSON.parse(description.slice(at + marker.length, -3));
       if (typeof data.link === 'string' && typeof data.photo === 'string') {
         notes = description.slice(0, at);
         link = data.link;
+        if (typeof data.materials === 'string') materials = data.materials;
         photo = data.photo;
       }
-    } catch { /* Keep unrecognized notes intact. */ }
+    } catch { /* Preserva observações com conteúdo não reconhecido. */ }
   }
-  try { link = projectUrl(link); } catch { link = ''; }
-  return { notes, link, photo: /^(https:\/\/|data:image\/webp;base64,)/i.test(photo) ? photo : '' };
+  return { notes, link: savedUrl(link), materials: savedUrl(materials), photo: /^(https:\/\/|data:image\/webp;base64,)/i.test(photo) ? photo : '' };
 }
 
-export function mediaFields(local: boolean, description: string, link: string, photo: string) {
+export function mediaFields(local: boolean, description: string, link: string, photo: string, materials = '') {
   const notes = description.trim();
-  if (local) return { description: notes || null, project_url: link || null, photo_url: photo || null };
-  return { description: link || photo ? notes + marker + JSON.stringify({ link, photo }) + '-->' : notes || null };
+  if (local) return { description: notes || null, project_url: link || null, materials_url: materials || null, photo_url: photo || null };
+  return { description: link || photo || materials ? notes + marker + JSON.stringify({ link, photo, materials: materials || undefined }) + '-->' : notes || null };
 }

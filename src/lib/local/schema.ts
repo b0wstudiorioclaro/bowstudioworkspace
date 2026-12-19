@@ -4,7 +4,7 @@
 const NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))";
 const base = `id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT ${NOW}, updated_at TEXT NOT NULL DEFAULT ${NOW}`;
 
-export const SCHEMA_VERSION = 5;
+export const SCHEMA_VERSION = 6;
 
 export const DDL = `
 PRAGMA foreign_keys = ON;
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS client_contracts (client_id TEXT PRIMARY KEY REFERENC
 CREATE TABLE IF NOT EXISTS client_files (${base}, client_id TEXT NOT NULL REFERENCES clients(id) ON DELETE CASCADE, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'link', url TEXT, file_path TEXT, mime_type TEXT, size_bytes INTEGER, notes TEXT, created_by TEXT);
 CREATE TABLE IF NOT EXISTS organization_members (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, role TEXT NOT NULL DEFAULT 'collaborator', status TEXT NOT NULL DEFAULT 'active', can_view_finance INTEGER NOT NULL DEFAULT 0, client_id TEXT REFERENCES clients(id) ON DELETE SET NULL, access TEXT NOT NULL DEFAULT '{}', created_at TEXT NOT NULL DEFAULT ${NOW}, UNIQUE (organization_id, user_id));
 CREATE TABLE IF NOT EXISTS invitations (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, email TEXT NOT NULL, role TEXT NOT NULL DEFAULT 'collaborator', client_id TEXT REFERENCES clients(id) ON DELETE CASCADE, can_view_finance INTEGER NOT NULL DEFAULT 0, access TEXT NOT NULL DEFAULT '{}', token TEXT NOT NULL UNIQUE, invited_by TEXT, expires_at TEXT NOT NULL, accepted_at TEXT, created_at TEXT NOT NULL DEFAULT ${NOW});
-CREATE TABLE IF NOT EXISTS projects (${base}, client_id TEXT REFERENCES clients(id) ON DELETE SET NULL, name TEXT NOT NULL, project_url TEXT, photo_url TEXT, description TEXT, category TEXT, status TEXT NOT NULL DEFAULT 'pendente', priority TEXT NOT NULL DEFAULT 'normal', start_date TEXT, deadline TEXT, owner_ids TEXT NOT NULL DEFAULT '[]', briefing_id TEXT, legacy_id TEXT, archived_at TEXT, UNIQUE (organization_id, legacy_id));
+CREATE TABLE IF NOT EXISTS projects (${base}, client_id TEXT REFERENCES clients(id) ON DELETE SET NULL, name TEXT NOT NULL, project_url TEXT, materials_url TEXT, photo_url TEXT, description TEXT, category TEXT, status TEXT NOT NULL DEFAULT 'pendente', priority TEXT NOT NULL DEFAULT 'normal', start_date TEXT, deadline TEXT, owner_ids TEXT NOT NULL DEFAULT '[]', briefing_id TEXT, legacy_id TEXT, archived_at TEXT, UNIQUE (organization_id, legacy_id));
 CREATE TABLE IF NOT EXISTS project_deliverables (id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE, title TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pendente', due_date TEXT, position INTEGER NOT NULL DEFAULT 0, legacy_id TEXT, created_at TEXT NOT NULL DEFAULT ${NOW}, UNIQUE (organization_id, legacy_id));
 CREATE TABLE IF NOT EXISTS briefings (${base}, client_id TEXT REFERENCES clients(id) ON DELETE SET NULL, project_id TEXT REFERENCES projects(id) ON DELETE SET NULL, client_name TEXT NOT NULL, title TEXT NOT NULL, types TEXT NOT NULL, token TEXT NOT NULL UNIQUE, message TEXT, expires_at TEXT, sent_at TEXT NOT NULL DEFAULT ${NOW}, responded_at TEXT, reviewed_at TEXT, closed_at TEXT, created_by TEXT);
 CREATE TABLE IF NOT EXISTS briefing_responses (id TEXT PRIMARY KEY, briefing_id TEXT NOT NULL UNIQUE REFERENCES briefings(id) ON DELETE CASCADE, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, answers TEXT NOT NULL, respondent_name TEXT, respondent_email TEXT, submitted_at TEXT NOT NULL DEFAULT ${NOW});
@@ -72,6 +72,7 @@ END;
 /** Colunas novas em bancos locais antigos (versão do esquema em que entraram). Aplicadas na abertura do banco. */
 export const ADDED_COLUMNS: Array<[table: string, column: string, definition: string]> = [
   ['projects', 'project_url', 'TEXT'],
+  ['projects', 'materials_url', 'TEXT'],
   ['projects', 'photo_url', 'TEXT'],
   ['organization_members', 'access', "TEXT NOT NULL DEFAULT '{}'"],
   ['invitations', 'access', "TEXT NOT NULL DEFAULT '{}'"],

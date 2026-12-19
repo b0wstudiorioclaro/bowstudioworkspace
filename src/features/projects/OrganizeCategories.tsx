@@ -10,6 +10,7 @@ import { projectCategory } from '@/features/clients/meta';
 import { useTags } from '@/features/tags/useTags';
 import { inferProjectCategory, PROJECT_CATEGORIES, SERVICE_OF_CATEGORY, SERVICE_OF_TASK } from '@/features/projects/categories';
 import { createDefaultStages } from '@/features/projects/stages';
+import { readMedia } from '@/features/projects/media';
 import type { Client, Project, Task } from '@/types';
 
 interface Plan {
@@ -42,7 +43,7 @@ export function OrganizeCategories() {
       const current = (project.category || '').trim();
       if (current && known.has(current)) return [];
       const client = project.client_id ? clientById.get(project.client_id) : undefined;
-      const next = inferProjectCategory(current) || inferProjectCategory(`${project.name} ${project.description || ''}`)
+      const next = inferProjectCategory(current) || inferProjectCategory(`${project.name} ${readMedia(project).notes}`)
         || (client?.services?.[0] ? projectCategory(client.services[0]) : null);
       return next && next !== current ? [{ project, category: next }] : [];
     });

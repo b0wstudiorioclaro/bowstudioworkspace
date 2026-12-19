@@ -1,6 +1,6 @@
 import { readMedia } from './media';
 import { useMemo, useState } from 'react';
-import { ExternalLink, CheckCircle2, ChevronDown, Circle, CircleDot, FilterX, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, CheckCircle2, ChevronDown, Circle, CircleDot, FilterX, FolderOpen, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useLookups } from '@/hooks/useLookups';
@@ -164,6 +164,15 @@ export default function ProjectsPage() {
                       </div>
 
                       <div id={panelId} hidden={!expanded} className="border-t border-[var(--line)] px-3 pt-3 pb-4 sm:px-4">
+                        {media.materials && (
+                          <a href={media.materials} target="_blank" rel="noopener noreferrer" title="Abrir materiais em nova aba"
+                            className="mb-3 flex min-h-12 items-center gap-3 rounded-xl border border-[var(--accent-border)] bg-[var(--accent-soft)] px-3 py-2 font-bold text-[var(--accent)] no-underline transition-colors hover:border-[var(--accent)]">
+                            <FolderOpen size={18} aria-hidden className="mx-1 shrink-0" />
+                            <span className="shrink-0">Link de materiais</span>
+                            <span aria-hidden className="ml-auto hidden truncate text-[13px] font-medium text-[var(--muted)] sm:block">{new URL(media.materials).hostname}</span>
+                            <ExternalLink size={16} aria-hidden className="ml-auto shrink-0 sm:ml-0" />
+                          </a>
+                        )}
                         {stages.length ? (
                           <ol className="grid gap-2" aria-label={`Etapas de ${project.name}`}>
                             {stages.map((stage, index) => {
