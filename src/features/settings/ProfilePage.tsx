@@ -9,6 +9,7 @@ import { TextField } from '@/components/ui/Field';
 import { PhotoButton } from '@/components/ui/PhotoButton';
 import { Avatar, PageHeader, Panel } from '@/components/ui/Layout';
 import { ROLE } from '@/utils/labels';
+import { PartnerSignaturePanel } from './PartnerSignaturePanel';
 
 export default function ProfilePage() {
   const { user, profile, refreshProfile, signOut } = useAuth();
@@ -50,6 +51,7 @@ export default function ProfilePage() {
           <form onSubmit={changePassword} className="grid gap-3"><TextField label="Nova senha" type="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} hint="Pelo menos 8 caracteres." /><Button type="submit" loading={busy === 'password'} className="justify-self-start">Alterar senha</Button></form>
         </Panel>
       </div>
+      {membership.role === 'owner' && <PartnerSignaturePanel fallback={profile?.full_name || ''} />}
     </>
   );
 }

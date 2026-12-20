@@ -19,18 +19,24 @@ export interface Profile { id: string; full_name: string; avatar_url: string | n
 export interface Invitation extends Row { email: string; role: OrgRole; client_id: string | null; can_view_finance: boolean; access: AccessMap; token: string; expires_at: string; accepted_at: string | null }
 export interface TeamMember extends Row { user_id: string | null; name: string; role_title: string | null; skills: string | null; photo_url: string | null; archived_at: string | null }
 export interface Client extends Row { name: string; company: string | null; email: string | null; phone: string | null; status: 'ativo' | 'pausado' | 'encerrado'; category: 'servico' | 'projeto'; services: string[]; start_date: string | null; logo_url: string | null; notes: string | null; archived_at: string | null }
+/** Assinatura que o sócio deixa pronta no perfil. */
+export interface PartnerSignature extends Row { user_id: string; legal_name: string; tax_id: string; signature: string | null; authorized_at: string | null }
+/** Cópia da assinatura do sócio guardada na versão enviada do contrato. */
+export interface ContractPartner { name: string; tax_id: string; signature: string; at: string }
 export type ContractStatus = 'pendente' | 'enviado' | 'assinado' | 'encerrado';
 export interface ContractText {
   id: string; title: string; company_name: string; client_name: string; contract_value: number;
   payment_method: string; body: string; expires_at: string | null; attachment_name: string | null;
-  attachment_data?: string | null;
+  attachment_data?: string | null; kind?: 'projeto' | 'servico' | null; service?: string | null;
+  details?: import('@/features/contracts/templates').ContractDetails; partners?: ContractPartner[];
 }
 export interface Signature {
   signed_at: string | null; signer_name: string | null; signer_email: string | null; signature: string | null;
 }
-export type ContractAction = 'send' | 'revoke' | 'register' | 'close';
+export type ContractAction = 'send' | 'revoke' | 'register' | 'close' | 'onboard';
 export interface Contract extends Row, ContractText, Signature {
   client_id: string | null; updated_at: string; contract_status: ContractStatus; link_until: string | null;
+  service: string | null; project_id: string | null; details: import('@/features/contracts/templates').ContractDetails;
   history: { kind: ContractAction | 'sign' | 'view'; at: string }[];
 }
 export interface MindMap extends Row { title: string; project_id: string | null }

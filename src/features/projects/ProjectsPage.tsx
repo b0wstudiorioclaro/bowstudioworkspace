@@ -1,5 +1,6 @@
 import { readMedia } from './media';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { ExternalLink, CheckCircle2, ChevronDown, Circle, CircleDot, FilterX, FolderOpen, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useToast } from '@/contexts/ToastContext';
@@ -39,26 +40,30 @@ export default function ProjectsPage() {
   const projects = useRecords<Project>('projects', { order: { column: 'deadline', ascending: true } });
   const deliverables = useRecords<Deliverable>('project_deliverables', { order: { column: 'position', ascending: true }, limit: 5000 });
   const tasks = useRecords<Task>('tasks', { select: 'id, project_id, status, archived_at, organization_id, created_at' });
+  // Vindo de um contrato: mostra só o projeto dele, já aberto, até a pessoa pedir todos.
+  const [params, setParams] = useSearchParams();
+  const focused = params.get('projeto');
   const [query, setQuery] = useState('');
   const [selectedType, setSelectedType] = useState('');
-  const [open, setOpen] = useState<string[]>([]);
+  const [open, setOpen] = useState<string[]>(focused ? [focused] : []);
   const [editing, setEditing] = useState<Project | null | undefined>(undefined);
 
   const tags = forScope('projetos');
   const categories = [...PROJECT_CATEGORIES, ...tags.map(tag => tag.name).filter(name => !PROJECT_CATEGORIES.includes(name))];
   const types = projectTypeOptions([...categories, ...projects.rows.map(row => row.category)]);
   const type = types.some(option => option.value === selectedType) ? selectedType : '';
-  const hasFilters = Boolean(query.trim() || type);
+  const hasFilters = Boolean(query.trim() || type || focused);
   const tone = (category: string) => tags.find(tag => tag.name === category)?.tone || categoryTone(category) || 'neutral';
   const stagesOf = (id: string) => deliverables.rows.filter(item => item.project_id === id).sort((a, b) => a.position - b.position);
 
   const filtered = useMemo(() => {
     const text = query.trim().toLowerCase();
     return projects.rows.filter(row => {
+      if (focused && row.id !== focused) return false;
       if (type && projectTypeKey(row.category) !== type) return false;
       return !text || `${row.name} ${lookups.clientName(row.client_id)} ${row.category || ''}`.toLowerCase().includes(text);
     });
-  }, [projects.rows, query, type, lookups]);
+  }, [projects.rows, query, type, focused, lookups]);
   const groups = [
     { key: 'ativos', title: 'Projetos ativos', rows: filtered.filter(row => !closed(row)), empty: 'Nenhum projeto em andamento' },
     { key: 'encerrados', title: 'Projetos encerrados', rows: filtered.filter(closed), empty: 'Nenhum projeto encerrado' }
@@ -110,7 +115,7 @@ export default function ProjectsPage() {
         <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,24rem)_minmax(0,16rem)_auto] sm:justify-start">
           <TextField label="Buscar projeto" type="search" placeholder="Nome do projeto ou cliente" value={query} onChange={event => setQuery(event.target.value)} />
           <SelectField label="Tipo de projeto" placeholder="Todos os tipos" options={types} value={type} onChange={event => setSelectedType(event.target.value)} />
-          <Button variant="ghost" icon={<FilterX size={16} />} disabled={!hasFilters} onClick={() => { setQuery(''); setSelectedType(''); }}>Limpar filtros</Button>
+          <Button variant="ghost" icon={<FilterX size={16} />} disabled={!hasFilters} onClick={() => { setQuery(''); setSelectedType(''); if (focused) setParams({}); }}>Limpar filtros</Button>
         </div>
         {groups.map(group => (
           <Panel key={group.key} title={group.title} actions={!loading && <span className="text-[13px] text-[var(--muted)] tabular-nums">{group.rows.length} {group.rows.length === 1 ? 'projeto' : 'projetos'}</span>}>

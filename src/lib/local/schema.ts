@@ -4,7 +4,7 @@
 const NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))";
 const base = `id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT ${NOW}, updated_at TEXT NOT NULL DEFAULT ${NOW}`;
 
-export const SCHEMA_VERSION = 7;
+export const SCHEMA_VERSION = 8;
 
 export const DDL = `
 PRAGMA foreign_keys = ON;
@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS contracts (
   contract_status TEXT NOT NULL DEFAULT 'pendente', link_until TEXT, signed_at TEXT, signer_name TEXT,
   signer_email TEXT, signature TEXT, history TEXT NOT NULL DEFAULT '[]'
 );
+CREATE TABLE IF NOT EXISTS partner_signatures (${base}, user_id TEXT NOT NULL REFERENCES profiles(id) ON DELETE CASCADE, legal_name TEXT NOT NULL, tax_id TEXT NOT NULL DEFAULT '', signature TEXT, authorized_at TEXT, UNIQUE (organization_id, user_id));
 CREATE TABLE IF NOT EXISTS contract_links (contract_id TEXT PRIMARY KEY REFERENCES contracts(id) ON DELETE CASCADE, token TEXT UNIQUE NOT NULL);
 CREATE TABLE IF NOT EXISTS mind_maps (
   ${base}, project_id TEXT REFERENCES projects(id) ON DELETE SET NULL, title TEXT NOT NULL, UNIQUE (organization_id, id)
@@ -80,6 +81,11 @@ export const ADDED_COLUMNS: Array<[table: string, column: string, definition: st
   ['client_contracts', 'signed_at', 'TEXT'],
   ['client_contracts', 'expires_at', 'TEXT'],
   ['tasks', 'mind_node_id', 'TEXT REFERENCES mind_nodes(id) ON DELETE SET NULL'],
+  ['contracts', 'service', 'TEXT'],
+  ['contracts', 'kind', 'TEXT'],
+  ['contracts', 'project_id', 'TEXT REFERENCES projects(id) ON DELETE SET NULL'],
+  ['contracts', 'details', "TEXT NOT NULL DEFAULT '{}'"],
+  ['contracts', 'partners', "TEXT NOT NULL DEFAULT '[]'"],
   ['mind_nodes', 'offset_x', 'INTEGER'],
   ['mind_nodes', 'offset_y', 'INTEGER']
 ];
@@ -87,7 +93,7 @@ export const ADDED_COLUMNS: Array<[table: string, column: string, definition: st
 /** Colunas guardadas como JSON e booleanos, por tabela. */
 export const JSON_COLUMNS: Record<string, string[]> = {
   organizations: ['settings'], clients: ['services', 'owner_ids'], projects: ['owner_ids'], tasks: ['checklist', 'editorial'],
-  briefings: ['types'], briefing_responses: ['answers'], contracts: ['history'],
+  briefings: ['types'], briefing_responses: ['answers'], contracts: ['history', 'details', 'partners'],
   organization_members: ['access'], invitations: ['access']
 };
 export const BOOL_COLUMNS: Record<string, string[]> = { organization_members: ['can_view_finance'], invitations: ['can_view_finance'], notifications: ['is_read'] };

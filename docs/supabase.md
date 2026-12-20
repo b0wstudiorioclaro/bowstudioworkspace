@@ -21,6 +21,7 @@ No painel do projeto, abra **SQL Editor** e rode, **nesta ordem**, o conteúdo d
 8. `20261219000100_mind_maps.sql`
 9. `20261219000200_contracts.sql`
 10. `20261220000100_mind_positions.sql` (posição livre dos blocos do mapa mental)
+11. `20261221000100_contract_services.sql` (contratos por serviço, assinatura dos sócios e cadastro automático ao assinar)
 
 Em uma instalação existente, confira o histórico e aplique apenas as migrações pendentes em ordem antes de liberar a interface. O envio do código ao GitHub não executa as migrações do Postgres. A versão local atualiza o SQLite na abertura.
 

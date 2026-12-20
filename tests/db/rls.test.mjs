@@ -257,7 +257,7 @@ await check('contrato restrito ao Financeiro, link revogável, versão imutável
   const [signed] = await as(owner, 'select * from contracts where id=$1', [doc.id]);
   assert.equal(signed.signer_name, 'Clara Norte');
   assert.equal(signed.contract_status, 'assinado');
-  assert.deepEqual(signed.history.map(item => item.kind), ['send','revoke','send','view','sign']);
+  assert.deepEqual(signed.history.map(item => item.kind), ['send','revoke','send','view','sign','onboard']);
   assert.equal((await as(owner, "update contracts set client_name='Outra' returning id")).length, 0);
   await act('close');
   await fails(act('send'), /indisponível/);
@@ -282,6 +282,80 @@ await check('arquivo original e assinatura externa preservados após desvincular
   assert.equal(copy.contract_status, 'assinado');
   assert.equal(copy.attachment_data, 'JVBERi0xLjQ=');
   assert.equal(copy.signer_email, null);
+});
+
+await check('assinatura dos sócios e cadastro automático de cliente e projeto ao assinar', async () => {
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAA=';
+  const store = (who, org, drawing, ok) => as(who, 'select save_partner_signature($1,$2,$3,$4,$5)', [org, 'Sócia Teste', '00.000.000/0001-00', drawing, ok]);
+  await fails(store(finance, orgA, png, true), /sócios/);
+  await fails(store(ownerB, orgA, png, true), /sócios/);
+  await fails(store(null, orgA, png, true), /permission/);
+  await fails(store(owner, orgA, png, false), /Autorize/);
+  await store(owner, orgA, png, true);
+  await fails(as(owner, 'update partner_signatures set legal_name = $1', ['Outra']), /permission/);
+  assert.equal((await as(finance, 'select * from partner_signatures')).length, 1);
+  for (const who of [colab, ownerB, clientUser]) assert.equal((await as(who, 'select * from partner_signatures')).length, 0);
+
+  const draft = async (name, service, kind, details = {}, extra = {}) => (await as(finance, `insert into contracts(organization_id,title,client_name,company_name,contract_value,body,service,kind,details,client_id)
+    values ($1,$2,$3,'Estúdio',2500,'Escopo',$4,$5,$6,$7) returning *`, [orgA, service + ' ' + name, name, service, kind, details, extra.client_id ?? null]))[0];
+  const send = async doc => (await as(finance, "select manage_contract(id,'send',updated_at) t from contracts where id=$1", [doc.id]))[0].t;
+  const sign = token => as(null, "select sign_contract($1,'Lia Prado','lia@prado.test',true)", [token]);
+  const get = async id => (await as(owner, 'select * from contracts where id=$1', [id]))[0];
+  await fails(as(finance, "insert into contracts(organization_id,title,client_name,company_name,contract_value,partners) values ($1,'X','Y','Z',1,'[]')", [orgA]), /permission/);
+
+  // Projeto: cliente novo, dados de cobrança, projeto e etapas.
+  const doc = await draft('Prado Doces', 'Website institucional', 'projeto', { tax_id: '11.222.333/0001-44', project_name: 'Site Prado', days: '40' });
+  const token = await send(doc);
+  const info = (await as(null, 'select get_public_contract($1) doc', [token]))[0].doc;
+  assert.equal(info.partners[0].signature, png);
+  assert.deepEqual(info.details, { days: '40' });
+  await sign(token);
+  const done = await get(doc.id);
+  assert.deepEqual(done.history.map(item => item.kind), ['send', 'view', 'sign', 'onboard']);
+  const [account] = await as(owner, 'select * from clients where id=$1', [done.client_id]);
+  assert.deepEqual([account.name, account.email, account.category, account.services], ['Prado Doces', 'lia@prado.test', 'projeto', ['Website']]);
+  const [bill] = await as(owner, 'select * from client_contracts where client_id=$1', [account.id]);
+  assert.deepEqual([bill.contract_value, bill.tax_id, bill.contact_name, bill.contract_status], ['2500.00', '11.222.333/0001-44', 'Lia Prado', 'assinado']);
+  const [project] = await as(owner, 'select * from projects where id=$1', [done.project_id]);
+  assert.deepEqual([project.name, project.category, project.client_id], ['Site Prado', 'Website institucional', account.id]);
+  assert.equal((await as(owner, 'select * from project_deliverables where project_id=$1 order by position', [project.id])).map(row => row.title).at(-1), 'Entrega');
+  assert.equal((await as(owner, "select * from notifications where title='Contrato assinado' and link=$1", ['/contratos/' + doc.id])).length, 1);
+
+  // Mensal, mesmo CNPJ com outro nome: não duplica o cliente, não cria projeto e preserva o valor da cobrança.
+  const monthly = await draft('PRADO LTDA', 'Social media', 'servico', { tax_id: '11222333000144' });
+  await as(finance, 'update contracts set contract_value=900 where id=$1', [monthly.id]);
+  await sign(await send(monthly));
+  const second = await get(monthly.id);
+  assert.equal(second.client_id, account.id);
+  assert.equal(second.project_id, null);
+  const [again] = await as(owner, 'select * from clients where id=$1', [account.id]);
+  assert.deepEqual([again.services, again.category], [['Website', 'Social media'], 'projeto']);
+  assert.equal((await as(owner, 'select contract_value from client_contracts where client_id=$1', [account.id]))[0].contract_value, '2500.00');
+
+  // Mesmo nome com caixa diferente também reaproveita; trocar a assinatura no perfil não altera o que já foi enviado.
+  const same = await draft('prado doces', 'Branding', 'projeto');
+  const held = await send(same);
+  await store(owner, orgA, null, false);
+  assert.equal((await get(same.id)).partners.length, 1);
+  await sign(held);
+  assert.equal((await get(same.id)).client_id, account.id);
+  assert.equal((await as(owner, "select * from clients where lower(name)='prado doces'")).length, 1);
+
+  // Falha no cadastro não derruba a assinatura; o contrato permite concluir depois.
+  await db.exec("create function public.boom() returns trigger language plpgsql as $f$ begin raise exception 'falha'; end $f$; create trigger boom before insert on public.projects for each row execute function public.boom();");
+  const broken = await draft('Cliente da falha', 'Landing page', 'projeto');
+  await sign(await send(broken));
+  await db.exec('drop trigger boom on public.projects; drop function public.boom();');
+  const kept = await get(broken.id);
+  assert.deepEqual([kept.contract_status, kept.client_id, kept.project_id], ['assinado', null, null]);
+  await fails(as(manager, "select manage_contract(id,'onboard',updated_at) from contracts where id=$1", [broken.id]), /indisponível/);
+  await as(finance, "select manage_contract(id,'onboard',updated_at) from contracts where id=$1", [broken.id]);
+  const fixed = await get(broken.id);
+  assert.ok(fixed.client_id && fixed.project_id);
+  await as(finance, "select manage_contract(id,'onboard',updated_at) from contracts where id=$1", [broken.id]);
+  assert.equal((await as(owner, 'select * from projects where client_id=$1', [fixed.client_id])).length, 1);
+  const [foreign] = await as(ownerB, "insert into projects(organization_id,name) values ($1,'Alheio') returning id", [orgB]);
+  await fails(as(finance, 'insert into contracts(organization_id,title,client_name,company_name,contract_value,project_id) values ($1,$2,$2,$2,1,$3)', [orgA, 'Invasão', foreign.id]), /Projeto indisponível/);
 });
 
 for (const [status, name] of results) console.log(`${status === 'ok' ? '✔' : '✖'} ${name}`);

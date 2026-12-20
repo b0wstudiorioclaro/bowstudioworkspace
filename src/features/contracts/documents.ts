@@ -1,6 +1,8 @@
+import logo from '@/assets/logos/logotipo-bow.svg';
 import { downloadBlob } from '@/utils/csv';
 import { date, dateTime, money } from '@/utils/format';
 import type { ContractText, Signature } from '@/types';
+import { parseBody } from './templates';
 
 export type DocumentCopy = ContractText & Partial<Signature>;
 const decode = (data: string) => Uint8Array.from(atob(data), char => char.charCodeAt(0));
@@ -25,73 +27,175 @@ export function downloadOriginal(doc: ContractText) {
   downloadBlob(doc.attachment_name, new Blob([decode(doc.attachment_data)], { type }));
 }
 
-async function content(doc: DocumentCopy) {
-  const blocks = [
-    { text: doc.company_name, kind: 'brand' },
-    { text: doc.title, kind: 'title' },
-    { text: 'Contratante · ' + doc.client_name },
-    { text: 'Valor · ' + money(doc.contract_value) },
-    ...(doc.payment_method ? [{ text: 'Pagamento · ' + doc.payment_method }] : []),
-    ...(doc.expires_at ? [{ text: 'Vigência até ' + date(doc.expires_at) }] : []),
-    ...(doc.body ? [{ text: 'Condições do contrato', kind: 'heading' }, { text: doc.body }] : []),
-    ...(doc.attachment_name ? [{ text: 'Anexo integrante · ' + doc.attachment_name + ' (arquivo original em separado)' }] : [])
+/** Quadro do topo: o mesmo na tela, no PDF e no DOCX. O primeiro item é o valor. */
+export function summary(doc: DocumentCopy): Array<[label: string, value: string]> {
+  const items: Array<[string, string | undefined | false | null]> = [
+    [doc.kind === 'servico' ? 'Valor mensal' : 'Valor total', money(doc.contract_value)],
+    ['Entrada', !!doc.details?.entry && money(doc.details.entry)],
+    ['Prazo da primeira versão', doc.kind === 'projeto' && doc.details?.days && 'Até ' + doc.details.days + ' dias corridos'],
+    ['Duração', doc.kind === 'servico' && doc.details?.months && doc.details.months + ' meses'],
+    ['Pagamento', doc.payment_method],
+    ['Vigência até', doc.expires_at && date(doc.expires_at)]
   ];
+  return items.filter((item): item is [string, string] => !!item[1]);
+}
+
+/** Logotipo em tinta escura: PDF e DOCX não aceitam o SVG claro usado no app. */
+async function brandMark() {
+  try {
+    const image = new Image();
+    image.src = logo;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = 707; canvas.height = 244;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(image, 0, 0, 707, 244);
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = '#211D20';
+    ctx.fillRect(0, 0, 707, 244);
+    return canvas.toDataURL('image/png');
+  } catch { return null; }
+}
+
+interface SignatureBlock { image: string | null; name: string; lines: string[] }
+/** O que os dois formatos mostram, na mesma ordem. */
+async function content(doc: DocumentCopy) {
+  const notes: string[] = [];
+  if (doc.attachment_name) notes.push('Anexo integrante: ' + doc.attachment_name + ' (arquivo original em separado)');
   if (doc.attachment_data) {
     const digest = await crypto.subtle.digest('SHA-256', decode(doc.attachment_data));
-    const fingerprint = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
-    blocks.push({ text: 'SHA-256 do arquivo · ' + fingerprint, kind: 'meta' });
+    notes.push('SHA-256 do arquivo: ' + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join(''));
   }
-  blocks.push({ text: 'Documento ' + doc.id, kind: 'meta' });
-  if (doc.signed_at && doc.signer_name) blocks.push({ text: 'Assinatura eletrônica', kind: 'heading' },
-    { text: doc.signer_name + ' · ' + doc.signer_email },
-    { text: 'Aceite registrado em ' + dateTime(doc.signed_at) + ' (' + new Date(doc.signed_at).toISOString() + ')' });
-  else if (doc.signed_at) blocks.push({ text: 'Assinatura externa em ' + date(doc.signed_at) + ' · Consulte o arquivo original.' });
-  else blocks.push({ text: 'Documento sem assinatura', kind: 'meta' });
-  return blocks;
+  const signatures: SignatureBlock[] = (doc.partners ?? []).map(person => ({ image: person.signature, name: person.name, lines: ['Contratado' + (person.tax_id ? ' — CNPJ: ' + person.tax_id : '')] }));
+  if (doc.signed_at && doc.signer_name) signatures.push({ image: doc.signature ?? null, name: doc.signer_name, lines: ['Contratante — ' + doc.signer_email,
+    'Aceite eletrônico em ' + dateTime(doc.signed_at), new Date(doc.signed_at).toISOString()] });
+  else if (doc.signed_at) notes.push('Assinatura externa em ' + date(doc.signed_at) + '. Consulte o arquivo original.');
+  else signatures.push({ image: null, name: doc.client_name, lines: ['Contratante — assinatura pendente'] });
+  notes.push('Documento ' + doc.id);
+  return { blocks: doc.body ? parseBody(doc.body) : [], notes, signatures, mark: await brandMark(), year: 'CONTRATO / ' + new Date(doc.signed_at || Date.now()).getFullYear() };
+}
+
+const INK = '#211D20', SOFT = '#6A646B', BRAND = '#C0301A';
+
+async function buildDocx(doc: DocumentCopy) {
+  const { AlignmentType, BorderStyle, Document, Footer, ImageRun, Packer, PageNumber, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } = await import('docx');
+  const { blocks, notes, signatures, mark, year } = await content(doc);
+  const run = (text: string, size = 20, options: { bold?: boolean; color?: string } = {}) => new TextRun({ text, size, font: 'Arial', bold: options.bold, color: (options.color ?? INK).slice(1) });
+  const line = { style: BorderStyle.SINGLE, size: 4, color: 'D8D3D6' }, none = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+  const children: Array<InstanceType<typeof Paragraph> | InstanceType<typeof Table>> = [];
+  if (mark) children.push(new Paragraph({ alignment: AlignmentType.RIGHT, children: [new ImageRun({ type: 'png', data: decode(mark.split(',')[1]), transformation: { width: 116, height: 40 } })] }));
+  children.push(new Paragraph({ children: [run(year, 18, { bold: true, color: BRAND })] }),
+    new Paragraph({ spacing: { before: 80 }, children: [run('CONTRATO DE PRESTAÇÃO DE SERVIÇOS', 32, { bold: true })] }),
+    new Paragraph({ spacing: { before: 60, after: 240 }, children: [run(doc.title, 22, { color: SOFT })] }),
+    new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, columnWidths: [3000, 6638], rows: summary(doc).map(([label, value]) => new TableRow({ children: [label, value].map((text, index) => new TableCell({
+      width: { size: index ? 6638 : 3000, type: WidthType.DXA }, margins: { top: 90, bottom: 90, left: 120, right: 120 }, borders: { top: line, bottom: line, left: none, right: none },
+      children: [new Paragraph({ children: [run(text, 19, index ? { bold: true } : { color: SOFT })] })] })) })) }),
+    new Paragraph({ children: [] }));
+  for (const block of blocks) children.push(block.kind === 'heading'
+    ? new Paragraph({ keepNext: true, spacing: { before: 280, after: 120 }, children: [run(block.text, 22, { bold: true, color: BRAND })] })
+    : new Paragraph({ spacing: { after: 130, line: 290 }, children: [...(block.label ? [run(block.label + ' ', 20, { bold: true })] : []), run(block.text)] }));
+  children.push(new Paragraph({ keepNext: true, spacing: { before: 400, after: 160 }, children: [run('ASSINATURAS', 22, { bold: true, color: BRAND })] }));
+  for (const item of signatures) {
+    if (item.image) children.push(new Paragraph({ keepNext: true, spacing: { before: 200 }, children: [new ImageRun({ type: 'png', data: decode(item.image.split(',')[1]), transformation: { width: 200, height: 60 } })] }));
+    children.push(new Paragraph({ keepNext: true, spacing: { before: item.image ? 0 : 700 }, border: { top: { ...line, color: '211D20', space: 4 } }, children: [run(item.name, 20, { bold: true })] }),
+      ...item.lines.map(text => new Paragraph({ children: [run(text, 18, { color: SOFT })] })));
+  }
+  children.push(...notes.map((text, index) => new Paragraph({ spacing: { before: index ? 0 : 400 }, children: [run(text, 15, { color: SOFT })] })));
+  const footer = new Footer({ children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ children: [PageNumber.CURRENT, ' / ', PageNumber.TOTAL_PAGES], size: 16, font: 'Arial', color: SOFT.slice(1) })] })] });
+  return Packer.toBlob(new Document({ title: doc.title, creator: doc.company_name, sections: [{ properties: { page: { margin: { top: 1000, bottom: 1000, left: 1134, right: 1134 } } }, footers: { default: footer }, children }] }));
+}
+
+async function buildPdf(doc: DocumentCopy) {
+  const { jsPDF } = await import('jspdf');
+  const { blocks, notes, signatures, mark, year } = await content(doc);
+  const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
+  pdf.setProperties({ title: doc.title, author: doc.company_name });
+  const LEFT = 20, WIDTH = 170, BOTTOM = 272;
+  const font = (size: number, color = INK, bold = false) => pdf.setFont('helvetica', bold ? 'bold' : 'normal').setFontSize(size).setTextColor(color);
+  const clean = (text: string) => text.replace(/[\u00a0\u202f]/g, ' ');
+  const split = (text: string, width: number) => pdf.splitTextToSize(clean(text), width) as string[];
+  let y = 24;
+  const room = (height: number) => { if (y + height > BOTTOM) { pdf.addPage(); y = 24; } };
+  const write = (text: string, size: number, color = INK, bold = false, gap = 3) => {
+    font(size, color, bold);
+    const step = size * .5;
+    for (const part of split(text, WIDTH)) { room(step); font(size, color, bold).text(part, LEFT, y); y += step; }
+    y += gap;
+  };
+  if (mark) pdf.addImage(mark, 'PNG', 158, 14, 32, 11.04);
+  write(year, 9, BRAND, true, 6);
+  write('CONTRATO DE PRESTAÇÃO DE SERVIÇOS', 17, INK, true, 1);
+  write(doc.title, 11, SOFT, false, 4);
+
+  // Quadro de valores, até três por linha.
+  const cells = summary(doc), columns = cells.length === 4 ? 2 : Math.min(3, cells.length), width = WIDTH / columns;
+  for (let start = 0; start < cells.length; start += columns) {
+    const row = cells.slice(start, start + columns);
+    font(10, INK, true);
+    const lines = row.map(([, value]) => split(value, width - 6));
+    const height = 12 + Math.max(...lines.map(item => item.length)) * 5;
+    row.forEach(([label], index) => {
+      pdf.setDrawColor('#D8D3D6').setLineWidth(.2).rect(LEFT + index * width, y, width, height);
+      font(7.5, SOFT, true).text(label.toUpperCase(), LEFT + index * width + 3, y + 6);
+      font(10, INK, true).text(lines[index], LEFT + index * width + 3, y + 12);
+    });
+    y += height;
+  }
+  y += 9;
+
+  for (const block of blocks) {
+    if (block.kind === 'heading') {
+      y += 3; room(block.text.startsWith('ANEXO') ? 60 : 22);
+      write(block.text, 11, BRAND, true, 2);
+      continue;
+    }
+    // Rótulo em negrito na primeira linha; o restante volta para a margem.
+    font(10, INK, true);
+    const label = block.label ? clean(block.label) + ' ' : '', indent = label ? pdf.getTextWidth(label) + .6 : 0;
+    font(10);
+    const lines: string[] = [''];
+    for (const word of clean(block.text).split(' ')) {
+      const last = lines[lines.length - 1], next = last ? last + ' ' + word : word;
+      if (last && pdf.getTextWidth(next) > WIDTH - (lines.length === 1 ? indent : 0)) lines.push(word);
+      else lines[lines.length - 1] = next;
+    }
+    lines.flatMap(item => pdf.getTextWidth(item) > WIDTH ? split(item, WIDTH) : [item]).forEach((part, index) => {
+      room(index ? 5 : 10);
+      if (!index && label) font(10, INK, true).text(label, LEFT, y);
+      font(10).text(part, LEFT + (index ? 0 : indent), y);
+      y += 5;
+    });
+    y += 2;
+  }
+
+  y += 5; room(52);
+  write('ASSINATURAS', 11, BRAND, true, 2);
+  const half = WIDTH / 2;
+  for (let start = 0; start < signatures.length; start += 2) {
+    room(44);
+    signatures.slice(start, start + 2).forEach((item, index) => {
+      const x = LEFT + index * half;
+      if (item.image) pdf.addImage(item.image, 'PNG', x + 2, y, 60, 18, undefined, 'FAST');
+      pdf.setDrawColor(INK).setLineWidth(.3).line(x, y + 20, x + half - 8, y + 20);
+      font(10, INK, true);
+      const name = split(item.name, half - 8);
+      pdf.text(name, x, y + 25);
+      font(8, SOFT).text(item.lines.flatMap(text => split(text, half - 8)), x, y + 25 + name.length * 4.6);
+    });
+    y += 46;
+  }
+  for (const text of notes) write(text, 7.5, SOFT, false, 0);
+
+  const pages = pdf.getNumberOfPages();
+  for (let page = 1; page <= pages; page++) {
+    pdf.setPage(page);
+    font(7.5, SOFT).text(doc.id, LEFT, 285).text(page + ' / ' + pages, LEFT + WIDTH, 285, { align: 'right' });
+  }
+  return pdf.output('blob');
 }
 
 export async function exportContract(doc: DocumentCopy, format: 'PDF' | 'DOCX') {
   const name = doc.title.replace(/[\\/:*?"<>|]/g, '-');
-  const blocks = await content(doc);
-  if (format === 'DOCX') {
-    const { Document, Paragraph, TextRun, ImageRun, Packer } = await import('docx');
-    const children = blocks.flatMap(({ text, kind }) => text.split('\n').map(line => new Paragraph({
-      spacing: { before: kind === 'heading' ? 260 : 0, after: 140 },
-      children: [new TextRun({ text: line, bold: !!kind, size: kind === 'title' ? 44 : kind === 'heading' ? 30 : 22,
-        color: kind === 'brand' ? 'C0301A' : '211D20', font: 'Arial' })]
-    })));
-    if (doc.signature) children.push(new Paragraph({ children: [new ImageRun({ type: 'png',
-      data: decode(doc.signature.split(',')[1]), transformation: { width: 260, height: 78 } })] }));
-    const output = new Document({ title: doc.title, creator: doc.company_name, sections: [{ children }] });
-    downloadBlob(name + '.docx', await Packer.toBlob(output));
-    return;
-  }
-  const { jsPDF } = await import('jspdf');
-  const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: true });
-  pdf.setProperties({ title: doc.title, author: doc.company_name });
-  let y = 0;
-  const page = () => {
-    pdf.setDrawColor(255, 66, 42).setLineWidth(1).line(20, 17, 190, 17);
-    pdf.setFontSize(9).setTextColor(95, 90, 96).text(doc.id + '   /   ' + pdf.getNumberOfPages(), 20, 284);
-    y = 30;
-  };
-  page();
-  for (const { text, kind } of blocks) {
-    const size = kind === 'title' ? 22 : kind === 'heading' ? 14 : kind === 'meta' ? 9 : 11;
-    const step = size * .5;
-    if (kind === 'heading') y += 4;
-    pdf.setFont('helvetica', kind ? 'bold' : 'normal').setFontSize(size);
-    const lines = pdf.splitTextToSize(text.replaceAll('\u00a0', ' '), 170) as string[];
-    for (const line of lines) {
-      if (y + step > 274) { pdf.addPage(); page(); }
-      pdf.setFontSize(size).setTextColor(kind === 'brand' ? '#C0301A' : '#211D20').text(line, 20, y);
-      y += step;
-    }
-    y += 3;
-  }
-  if (doc.signature) {
-    if (y > 244) { pdf.addPage(); page(); }
-    pdf.addImage(doc.signature, 'PNG', 20, y, 90, 27);
-  }
-  downloadBlob(name + '.pdf', pdf.output('blob'));
+  if (format === 'DOCX') downloadBlob(name + '.docx', await buildDocx(doc));
+  else downloadBlob(name + '.pdf', await buildPdf(doc));
 }

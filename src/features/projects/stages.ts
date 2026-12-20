@@ -2,11 +2,9 @@ import { friendlyError, supabase } from '@/lib/supabase';
 import { emitChange } from '@/hooks/useRecords';
 import type { Deliverable } from '@/types';
 
-/**
- * Processo padrão de um projeto. Cada etapa escolhida no escopo vira um entregável do projeto
- * (tabela project_deliverables), com status próprio: pendente, em andamento ou concluído.
- */
-export const PROJECT_STAGES = ['Reunião de briefing', 'Reunião de arquitetura de informação', 'Primeiro protótipo', 'Desenvolvimento', 'Ajustes finos', 'Entrega'];
+import { PROJECT_STAGES } from './defaults';
+
+export { PROJECT_STAGES };
 
 /**
  * Deixa as etapas do projeto iguais ao escopo escolhido: cria as novas, remove as desmarcadas

@@ -21,6 +21,7 @@ export const supabase: SupabaseClient = localClient
 // Endereço de retorno dos e-mails de autenticação: a raiz do app, sem o hash.
 export const appUrl = () => `${window.location.origin}${window.location.pathname}`;
 
+const CONTRACT_SQL = 'O banco ainda não tem os contratos por serviço. Rode a migração 20261221000100_contract_services.sql no SQL Editor do Supabase.';
 const messages: Record<string, string> = {
   'Invalid login credentials': 'Usuário ou senha incorretos.',
   'Email not confirmed': 'Confirme seu e-mail pelo link que enviamos antes de entrar.',
@@ -39,6 +40,10 @@ const messages: Record<string, string> = {
   "Could not find the table 'public.contracts'": 'Aplique a migração de contratos no banco do workspace para acessar os documentos.',
   "Could not find the table 'public.mind_": 'Aplique a migração de mapas mentais no banco do workspace para acessar os mapas.',
   "Could not find the 'offset_": 'O banco ainda não guarda a posição dos blocos. Rode a migração 20261220000100_mind_positions.sql no SQL Editor do Supabase.',
+  "column of 'contracts' in the schema cache": CONTRACT_SQL,
+  'column contracts.': CONTRACT_SQL,
+  "Could not find the table 'public.partner_signatures'": CONTRACT_SQL,
+  'Could not find the function public.save_partner_signature': CONTRACT_SQL,
   'Failed to fetch': 'Sem conexão com o servidor. Confira sua internet.',
   'JWT expired': 'Sua sessão expirou. Entre novamente.'
 };

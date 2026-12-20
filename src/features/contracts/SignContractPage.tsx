@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
-import { CheckCircle2, Eraser, FileSignature, Link2Off } from 'lucide-react';
+import { CheckCircle2, FileSignature, Link2Off } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Checkbox, TextField } from '@/components/ui/Field';
 import { EmptyState, ErrorBanner, Skeleton } from '@/components/ui/Feedback';
@@ -9,31 +9,7 @@ import { friendlyError, supabase } from '@/lib/supabase';
 import { validSigner } from '@/utils/domain';
 import type { ContractText, Signature } from '@/types';
 import { ContractDocument } from './ContractDocument';
-
-function SignatureField({ change }: { change: (image: string | null) => void }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const draw = (event: PointerEvent<HTMLCanvasElement>) => {
-    const pad = event.currentTarget;
-    const ctx = pad.getContext('2d');
-    if (!ctx || !event.isPrimary) return;
-    const box = pad.getBoundingClientRect();
-    const x = (event.clientX - box.left) * pad.width / box.width;
-    const y = (event.clientY - box.top) * pad.height / box.height;
-    if (event.type === 'pointerdown') {
-      pad.setPointerCapture(event.pointerId);
-      ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x, y);
-    } else if (pad.hasPointerCapture(event.pointerId)) {
-      ctx.lineTo(x, y); ctx.stroke();
-    }
-  };
-  return <fieldset className="min-w-0">
-    <legend className="mb-2 text-[13px] font-bold text-muted">Desenhar assinatura (opcional)</legend>
-    <canvas ref={canvas} width={800} height={240} aria-label="Desenhe sua assinatura com o mouse ou o dedo"
-      className="block w-full touch-none rounded-2xl bg-white" onPointerDown={draw} onPointerMove={draw}
-      onLostPointerCapture={event => change(event.currentTarget.toDataURL())} />
-    <Button variant="ghost" icon={<Eraser size={15} />} onClick={() => { canvas.current?.getContext('2d')?.clearRect(0, 0, 800, 240); change(null); }}>Limpar desenho</Button>
-  </fieldset>;
-}
+import { SignaturePad } from './SignaturePad';
 
 function SignForm({ token, onSigned }: { token: string; onSigned: (signature: Signature) => void }) {
   const [name, setName] = useState('');
@@ -60,7 +36,7 @@ function SignForm({ token, onSigned }: { token: string; onSigned: (signature: Si
     <form className="grid gap-4" onSubmit={submit}>
       <TextField label="Nome completo" autoComplete="name" required maxLength={160} value={name} onChange={e => setName(e.target.value)} />
       <TextField label="E-mail" type="email" autoComplete="email" required maxLength={254} value={email} onChange={e => setEmail(e.target.value)} />
-      <SignatureField change={setDrawing} />
+      <SignaturePad legend="Desenhar assinatura (opcional)" change={setDrawing} />
       <Checkbox required label="Li e aceito o contrato e seus anexos. Confirmo minha assinatura eletrônica com os dados acima." checked={accepted} onChange={e => setAccepted(e.target.checked)} />
       <p className="text-sm text-muted">O nome, o e-mail, o desenho e a data do aceite ficarão registrados nesta versão do contrato.</p>
       {error && <ErrorBanner message={error} />}

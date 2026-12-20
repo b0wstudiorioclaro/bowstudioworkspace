@@ -3,7 +3,9 @@
 import initSqlJs, { type Database, type SqlValue } from 'sql.js';
 import { signatureDeadline, validSigner } from '@/utils/domain';
 import { permissionsFor } from '@/utils/permissions';
-import type { Contract, Membership } from '@/types';
+import { PROJECT_STAGES } from '@/features/projects/defaults';
+import { SERVICE_OF_CATEGORY } from '@/features/projects/categories';
+import type { Client, ClientContract, Contract, Membership } from '@/types';
 import { ADDED_COLUMNS, AUDITED, BOOL_COLUMNS, DDL, EMBED_KEYS, JSON_COLUMNS, PRIMARY_KEY, SCHEMA_VERSION } from '@/lib/local/schema';
 
 type Row = Record<string, unknown>;
@@ -235,7 +237,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
       try {
         const table = this.table;
         if (table === 'contract_links') throw new LocalError('Acesso restrito.');
-        const area = table === 'contracts' ? 'financeiro' : ['mind_maps', 'mind_nodes'].includes(table) ? 'demandas' : null;
+        const area = ['contracts', 'partner_signatures'].includes(table) ? 'financeiro' : ['mind_maps', 'mind_nodes'].includes(table) ? 'demandas' : null;
         const valid = new Set(columnsOf(table));
         if (!valid.size) return { data: null, error: new LocalError(`Tabela ${table} não existe.`) };
         const key = PRIMARY_KEY[table] || 'id';
@@ -249,6 +251,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
           const order = this.sort.filter(([column]) => valid.has(column)).map(([column, asc]) => `"${column}" IS NULL, "${column}" ${asc ? 'ASC' : 'DESC'}`).join(', ');
           return this.finish(this.project(all(`SELECT * FROM ${table}${sql}${order ? ` ORDER BY ${order}` : ''}${this.max ? ` LIMIT ${Math.floor(this.max)}` : ''}`, params)));
         }
+        if (table === 'partner_signatures') throw new LocalError('Salve a assinatura pelo seu perfil.');
         const written: Row[] = [];
         db.exec('BEGIN');
         try {
@@ -257,7 +260,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
               const row: Row = { ...input };
               if (area && (this.mode === 'upsert' || !access(String(row.organization_id)).edit(area))) throw new LocalError('Acesso restrito.');
               if (table === 'mind_nodes' && !row.parent_id) throw new LocalError('Informe o tópico pai.');
-              if (table === 'contracts' && ['contract_status','history','link_until','signature','signer_name','signer_email','signed_at'].some(key => key in row)) throw new LocalError('Crie um rascunho.');
+              if (table === 'contracts' && ['contract_status','history','link_until','signature','signer_name','signer_email','signed_at','partners'].some(key => key in row)) throw new LocalError('Crie um rascunho.');
               if (valid.has('id') && !row.id && key === 'id') row.id = uuid();
               if (table === 'briefings' && !row.token) row.token = token();
               if (table === 'invitations') { row.token ||= uuid(); row.expires_at ||= new Date(Date.now() + 14 * 864e5).toISOString(); }
@@ -284,7 +287,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
             if (this.mode === 'update') {
               const values = { ...this.payload[0] };
               if (table === 'contracts' && (targets.some(row => row.contract_status !== 'pendente') ||
-                Object.keys(values).some(key => !['title','company_name','client_id','client_name','contract_value','payment_method','body','expires_at','attachment_name','attachment_data'].includes(key)))) {
+                Object.keys(values).some(key => !['title','company_name','client_id','client_name','contract_value','payment_method','body','expires_at','attachment_name','attachment_data','service','kind','project_id','details'].includes(key)))) {
                 throw new LocalError('Só é possível editar rascunhos.');
               }
               if (area && ['organization_id','map_id','parent_id'].some(key => key in values)) throw new LocalError('Vínculo inválido.');
@@ -318,13 +321,77 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
     const at = now();
     db.run('UPDATE contracts SET history = ?, updated_at = ? WHERE id = ?', [JSON.stringify([...item.history, { kind, at }]), at, item.id]);
   };
+  const contractRow = (id: string) => fromSql('contracts', one('SELECT * FROM contracts WHERE id = ?', [id])) as unknown as Contract;
+  // Espelho de app.onboard_contract: cliente, cobrança e, se for projeto, projeto com as etapas padrão.
+  const onboard = (id: string) => {
+    const item = contractRow(id);
+    const org = item.organization_id, same = (value: unknown) => String(value ?? '').trim().toLocaleLowerCase('pt-BR');
+    const digits = (value: unknown) => String(value ?? '').replace(/\D/g, '');
+    const tax = item.details.tax_id?.trim() || null, name = item.client_name.trim().slice(0, 160);
+    const label = item.service ? SERVICE_OF_CATEGORY[item.service] || item.service : null;
+    const day = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date(item.signed_at || Date.now()));
+    const accounts = all('SELECT * FROM clients WHERE organization_id = ?', [org]).map(row => fromSql('clients', row) as unknown as Client);
+    const bills = all('SELECT * FROM client_contracts WHERE organization_id = ?', [org]) as unknown as ClientContract[];
+    const open = accounts.filter(row => !row.archived_at);
+    const account = accounts.find(row => row.id === item.client_id)
+      ?? (digits(tax).length >= 11 ? open.find(row => bills.some(bill => bill.client_id === row.id && digits(bill.tax_id) === digits(tax))) : undefined)
+      ?? open.find(row => same(row.name) === same(name)) ?? open.find(row => row.company && same(row.company) === same(name));
+    const client = account?.id ?? uuid();
+    const bill = bills.find(row => row.client_id === client);
+    if (!account) db.run('INSERT INTO clients (id, organization_id, name, email, category, services, start_date) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [client, org, name, item.signer_email, item.kind ?? 'projeto', JSON.stringify(label ? [label] : []), day]);
+    else db.run('UPDATE clients SET email = ?, status = ?, category = ?, services = ?, updated_at = ? WHERE id = ?', [account.email || item.signer_email,
+      account.status === 'encerrado' ? 'ativo' : account.status, item.kind === 'servico' && bill?.contract_value == null ? 'servico' : account.category,
+      JSON.stringify(!label || account.services.some(service => same(service) === same(label)) ? account.services : [...account.services, label]), now(), client]);
+    const fresh = bill?.contract_value == null || Number(bill.contract_value) === Number(item.contract_value);
+    db.run(`INSERT OR REPLACE INTO client_contracts (client_id, organization_id, contract_value, payment_method, tax_id, contact_name, contract_file_path, contract_url, contract_status, signed_at, expires_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [client, org, bill?.contract_value ?? item.contract_value, bill?.payment_method || item.payment_method || null, bill?.tax_id || tax,
+      bill?.contact_name || item.signer_name, bill?.contract_file_path ?? null, bill?.contract_url ?? null, fresh ? 'assinado' : bill?.contract_status ?? 'pendente',
+      fresh ? day : bill?.signed_at ?? null, fresh ? item.expires_at : bill?.expires_at ?? null, now()]);
+    let project = item.project_id;
+    if (item.kind === 'projeto' && !project) {
+      project = uuid();
+      const title = item.details.project_name?.trim() || (account?.name ?? name) + (label ? ' · ' + label : '');
+      db.run('INSERT INTO projects (id, organization_id, client_id, name, category, start_date) VALUES (?, ?, ?, ?, ?, ?)', [project, org, client, title.slice(0, 160), item.service, day]);
+      for (const [position, stage] of PROJECT_STAGES.entries()) db.run('INSERT INTO project_deliverables (id, organization_id, project_id, title, position) VALUES (?, ?, ?, ?, ?)', [uuid(), org, project, stage, position]);
+    }
+    db.run('UPDATE contracts SET client_id = ?, project_id = ? WHERE id = ?', [client, project, id]);
+    recordEvent(item, 'onboard');
+  };
+  /** A assinatura vale mesmo que o cadastro automático falhe. */
+  const afterSignature = (id: string) => {
+    let note = 'Contrato assinado';
+    db.exec('SAVEPOINT onboarding');
+    try { onboard(id); db.exec('RELEASE onboarding'); }
+    catch { db.exec('ROLLBACK TO onboarding; RELEASE onboarding'); note = 'Contrato assinado: conclua o cadastro do cliente'; }
+    const item = contractRow(id);
+    notifyRoles(item.organization_id, ['owner'], note, item.client_name + ' · ' + item.title, '/contratos/' + id);
+  };
   const rpcs: Record<string, (args: Row) => unknown> = {
+    save_partner_signature: ({ org, legal_name, tax_id, drawing, authorized }) => {
+      const user = currentUser(), name = String(legal_name ?? '').trim();
+      if (!user || access(String(org)).role !== 'owner') throw new LocalError('Somente os sócios têm assinatura no contrato.');
+      if (name.length < 3 || name.length > 160) throw new LocalError('Informe seu nome completo.');
+      if (drawing != null && (String(drawing).length > 180000 || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(String(drawing)))) throw new LocalError('Desenhe a assinatura novamente.');
+      if (drawing != null && authorized !== true) throw new LocalError('Autorize o uso da assinatura nos contratos.');
+      const old = one('SELECT * FROM partner_signatures WHERE organization_id = ? AND user_id = ?', [String(org), user]);
+      const at = drawing == null ? null : old?.signature === drawing ? String(old.authorized_at) : now();
+      db.run(`INSERT INTO partner_signatures (id, organization_id, user_id, legal_name, tax_id, signature, authorized_at) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT (organization_id, user_id) DO UPDATE SET legal_name = excluded.legal_name, tax_id = excluded.tax_id, signature = excluded.signature, authorized_at = excluded.authorized_at, updated_at = ?`,
+        [uuid(), String(org), user, name, String(tax_id ?? '').trim(), drawing == null ? null : String(drawing), at, now()]);
+      return null;
+    },
     manage_contract: ({ contract_id, command, expected_at, signed_on }) => {
       const row = one('SELECT * FROM contracts WHERE id = ?', [String(contract_id)]);
       if (!row || !access(String(row.organization_id)).editFinance) throw new LocalError('Contrato indisponível.');
       const item = fromSql('contracts', row) as unknown as Contract;
       if (item.updated_at !== expected_at) throw new LocalError('O contrato mudou. Atualize a página e confira a versão.');
       const { id, contract_status: status } = item;
+      if (command === 'onboard') {
+        if (!['assinado', 'encerrado'].includes(status)) throw new LocalError('O contrato ainda não foi assinado.');
+        onboard(id);
+        return null;
+      }
       let link = null;
       if (command === 'send' && (status === 'pendente' || status === 'enviado')) {
         if (!item.body.trim() && !item.attachment_name) throw new LocalError('Inclua o texto ou o arquivo do contrato.');
@@ -333,10 +400,14 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
         if (item.link_until && item.link_until > now()) return one('SELECT token FROM contract_links WHERE contract_id = ?', [id]).token;
         link = uuid();
         db.run('INSERT OR REPLACE INTO contract_links(contract_id, token) VALUES (?, ?)', [id, link]);
-        db.run("UPDATE contracts SET contract_status = 'enviado', link_until = ? WHERE id = ?", [until, id]);
+        // Cópia das assinaturas autorizadas: trocar a assinatura no perfil depois não altera este documento.
+        const partners = all(`SELECT p.* FROM partner_signatures p JOIN organization_members m ON m.organization_id = p.organization_id AND m.user_id = p.user_id
+          WHERE p.organization_id = ? AND m.role = 'owner' AND m.status = 'active' AND p.signature IS NOT NULL ORDER BY m.created_at, p.legal_name`, [item.organization_id])
+          .map(row => ({ name: row.legal_name, tax_id: row.tax_id, signature: row.signature, at: now() }));
+        db.run("UPDATE contracts SET contract_status = 'enviado', link_until = ?, partners = ? WHERE id = ?", [until, JSON.stringify(partners), id]);
       } else if (command === 'revoke' && status === 'enviado') {
         db.run('DELETE FROM contract_links WHERE contract_id = ?', [id]);
-        db.run("UPDATE contracts SET contract_status = 'pendente', link_until = NULL WHERE id = ?", [id]);
+        db.run("UPDATE contracts SET contract_status = 'pendente', link_until = NULL, partners = '[]' WHERE id = ?", [id]);
       } else if (command === 'register' && status === 'pendente') {
         const day = String(signed_on);
         const todaySP = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(new Date());
@@ -348,14 +419,16 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
         db.run("UPDATE contracts SET contract_status = 'encerrado' WHERE id = ?", [id]);
       } else throw new LocalError('Ação indisponível para esta versão do contrato.');
       recordEvent(item, command);
+      if (command === 'register') afterSignature(id);
       return link;
     },
     get_public_contract: ({ share_token }) => {
       const item = linkedContract(share_token);
       if (!item) return null;
       if (item.history.at(-1)?.kind === 'send') recordEvent(item, 'view');
-      const { id, title, company_name, client_name, contract_value, payment_method, body, expires_at, attachment_name, attachment_data } = item;
-      return { id, title, company_name, client_name, contract_value, payment_method, body, expires_at, attachment_name, attachment_data };
+      const { id, title, company_name, client_name, contract_value, payment_method, body, expires_at, attachment_name, attachment_data, kind, service, partners } = item;
+      const { entry, days, months } = item.details;
+      return { id, title, company_name, client_name, contract_value, payment_method, body, expires_at, attachment_name, attachment_data, kind, service, partners, details: { entry, days, months } };
     },
     sign_contract: ({ share_token, full_name, email, accepted, drawing }) => {
       if (!validSigner(String(full_name ?? ''), String(email ?? ''), accepted === true) ||
@@ -369,6 +442,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
       db.run(`UPDATE contracts SET contract_status = 'assinado', link_until = NULL, signed_at = ?, signer_name = ?, signer_email = ?, signature = ? WHERE id = ?`,
         [at, String(full_name).trim(), String(email).trim(), drawing ? String(drawing) : null, item.id]);
       recordEvent(item, 'sign');
+      afterSignature(item.id);
       return at;
     },
     create_organization: ({ org_name }) => {
@@ -447,7 +521,7 @@ export function createLocalClient(options: { wasmUrl?: string; initial?: Uint8Ar
       const data = transactional ? rpcs[name](args) : await rpcs[name](args);
       if (transactional) db.exec('COMMIT');
       if (!contract || changes() !== before) {
-        changed(contract ? ['contracts'] : ['organizations', 'organization_members', 'team_members', 'briefings', 'briefing_responses', 'notifications', 'invitations', 'users']);
+        changed(contract ? ['contracts', 'clients', 'client_contracts', 'projects', 'project_deliverables', 'notifications'] : name === 'save_partner_signature' ? ['partner_signatures'] : ['organizations', 'organization_members', 'team_members', 'briefings', 'briefing_responses', 'notifications', 'invitations', 'users']);
         await flush();
       }
       return { data: data ?? null, error: null };
