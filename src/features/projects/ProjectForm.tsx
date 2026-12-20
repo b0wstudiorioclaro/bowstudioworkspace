@@ -4,8 +4,8 @@ import { Avatar } from '@/components/ui/Layout';
 import { isLocalMode } from '@/lib/supabase';
 import { uploadLogo } from '@/services/media';
 import { mediaFields, projectUrl, readMedia } from './media';
-import { useState, type FormEvent } from 'react';
-import { Check, Plus } from 'lucide-react';
+import { useRef, useState, type FormEvent } from 'react';
+import { Check, GripVertical, Plus } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useLookups } from '@/hooks/useLookups';
@@ -47,22 +47,48 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
   });
   // Projeto novo: todas as etapas marcadas; desmarque as que este cliente não vai ter.
   const [stages, setStages] = useState<string[]>(current ?? [...PROJECT_STAGES]);
+  // Ordem da lista, ajustável por arraste ou pelas setas. Projeto salvo: a ordem gravada, depois as etapas padrão não usadas.
+  const [all, setAll] = useState<string[]>(() => {
+    const base = current ?? [...PROJECT_STAGES];
+    return [...base, ...PROJECT_STAGES.filter(title => !base.includes(title))];
+  });
+  const [dragging, setDragging] = useState<string | null>(null);
+  const [announce, setAnnounce] = useState('');
+  const listRef = useRef<HTMLOListElement>(null);
   const [extra, setExtra] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (key: keyof typeof values, value: string) => setValues(state => ({ ...state, [key]: value }));
 
-  // Ordem: as etapas padrão na sequência do processo, depois as próprias na ordem em que foram incluídas.
-  const custom = stages.filter(title => !PROJECT_STAGES.includes(title));
-  const all = [...PROJECT_STAGES, ...custom];
-  const toggle = (title: string) => setStages(list => {
-    const next = list.includes(title) ? list.filter(item => item !== title) : [...list, title];
-    return all.filter(item => next.includes(item));
-  });
+  const selected = all.filter(title => stages.includes(title));
+  const toggle = (title: string) => setStages(list => list.includes(title) ? list.filter(item => item !== title) : [...list, title]);
   const addStage = () => {
     const title = extra.trim();
-    if (title && !all.some(item => item.toLowerCase() === title.toLowerCase())) setStages(list => [...list, title]);
+    if (title && !all.some(item => item.toLowerCase() === title.toLowerCase())) {
+      setAll(list => [...list, title]);
+      setStages(list => [...list, title]);
+    }
     setExtra('');
+  };
+  const moveStage = (title: string, to: number) => {
+    const from = all.indexOf(title);
+    if (from < 0 || to < 0 || to >= all.length || to === from) return;
+    const next = [...all];
+    next.splice(from, 1);
+    next.splice(to, 0, title);
+    setAll(next);
+    setAnnounce(`${title} na posição ${to + 1} de ${next.length}.`);
+  };
+  // Arraste pela alça (mouse, toque ou caneta): a nova posição é a quantidade de etapas acima do ponteiro.
+  const dragTo = (title: string, clientY: number) => {
+    const items = Array.from(listRef.current?.children ?? []);
+    const from = all.indexOf(title);
+    const to = items.reduce((count, element, index) => {
+      if (index === from) return count;
+      const box = element.getBoundingClientRect();
+      return clientY > box.top + box.height / 2 ? count + 1 : count;
+    }, 0);
+    moveStage(title, to);
   };
 
   const clientOptions = lookups.clients.filter(client => client.status !== 'encerrado' || client.id === project?.client_id).map(client => ({ value: client.id, label: client.name }));
@@ -94,7 +120,7 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
       let id = savedId;
       if (id) await api.update(id, row);
       else { id = (await api.insert(row)).id; setSavedId(id); }
-      if (id) await syncStages(orgId, id, stages, deliverables);
+      if (id) await syncStages(orgId, id, selected, deliverables);
       notify(project ? 'Projeto atualizado' : 'Projeto cadastrado');
       onClose();
     } catch (failure) { setError((failure as Error).message); }
@@ -143,13 +169,24 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
 
         <fieldset className="grid gap-3">
           <legend className="mb-1 font-display text-[17px] font-medium">Escopo</legend>
-          <p className="-mt-1 text-[13px] text-[var(--muted)] text-pretty">Marque as etapas que este projeto vai ter. Elas aparecem no projeto para acompanhar o que está pendente, em andamento ou concluído.</p>
-          <ol className="grid gap-2">
+          <p className="-mt-1 text-[13px] text-[var(--muted)] text-pretty">Marque as etapas que este projeto vai ter e arraste pela alça para mudar a sequência. Elas aparecem no projeto para acompanhar o que está pendente, em andamento ou concluído.</p>
+          <ol ref={listRef} className="grid gap-2">
             {all.map((title, index) => {
               const on = stages.includes(title);
               return (
-                <li key={title}>
-                  <label className={cn('flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition-colors', on ? 'border-[var(--brand)] bg-[color-mix(in_srgb,var(--brand)_8%,transparent)]' : 'border-[var(--line)] hover:border-[var(--line-strong)]')}>
+                <li key={title} className={cn('flex min-h-12 items-center rounded-xl border transition-colors', on ? 'border-[var(--brand)] bg-[color-mix(in_srgb,var(--brand)_8%,transparent)]' : 'border-[var(--line)] hover:border-[var(--line-strong)]', dragging === title && 'relative z-10 bg-[var(--surface-2)] shadow-lg ring-2 ring-[var(--brand)]')}>
+                  <button type="button" aria-label={`Mover ${title}`} aria-describedby="stage-move-hint" title="Arraste para mudar a ordem"
+                    className={cn('grid size-11 shrink-0 touch-none place-items-center rounded-l-xl text-[var(--muted)] hover:text-[var(--text)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]', dragging === title ? 'cursor-grabbing' : 'cursor-grab')}
+                    onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setDragging(title); }}
+                    onPointerMove={event => { if (dragging === title) dragTo(title, event.clientY); }}
+                    onPointerUp={() => setDragging(null)} onPointerCancel={() => setDragging(null)}
+                    onKeyDown={event => {
+                      if (event.key === 'ArrowUp') { event.preventDefault(); moveStage(title, index - 1); }
+                      if (event.key === 'ArrowDown') { event.preventDefault(); moveStage(title, index + 1); }
+                    }}>
+                    <GripVertical size={18} aria-hidden />
+                  </button>
+                  <label className="flex min-h-12 flex-1 cursor-pointer items-center gap-3 py-2 pr-3">
                     <input type="checkbox" className="size-4 shrink-0 accent-[var(--brand)]" checked={on} onChange={() => toggle(title)} />
                     <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--surface-2)] text-[12px] font-bold tabular-nums text-[var(--muted)]">{index + 1}</span>
                     <span className="font-medium">{title}</span>
@@ -159,6 +196,8 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
               );
             })}
           </ol>
+          <p id="stage-move-hint" className="sr-only">Use as setas para cima e para baixo para mudar a posição.</p>
+          <p aria-live="polite" className="sr-only">{announce}</p>
           <div className="flex max-w-md gap-2">
             <input className="control" aria-label="Outra etapa" placeholder="Outra etapa (ex.: Sessão de fotos)" maxLength={160} value={extra} onChange={event => setExtra(event.target.value)}
               onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addStage(); } }} />
