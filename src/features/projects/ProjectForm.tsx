@@ -4,8 +4,8 @@ import { Avatar } from '@/components/ui/Layout';
 import { isLocalMode } from '@/lib/supabase';
 import { uploadLogo } from '@/services/media';
 import { mediaFields, projectUrl, readMedia } from './media';
-import { useRef, useState, type FormEvent } from 'react';
-import { Check, GripVertical, Plus } from 'lucide-react';
+import { useState, type FormEvent } from 'react';
+import { Plus } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useLookups } from '@/hooks/useLookups';
@@ -13,7 +13,7 @@ import { Dialog } from '@/components/ui/Dialog';
 import { Button } from '@/components/ui/Button';
 import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { PRIORITY, STATUS, WORK_STATUSES, options } from '@/utils/labels';
-import { cn } from '@/utils/format';
+import { StageList } from '@/features/projects/StageList';
 import { PROJECT_STAGES, syncStages } from '@/features/projects/stages';
 import type { Deliverable, Project } from '@/types';
 
@@ -52,9 +52,6 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
     const base = current ?? [...PROJECT_STAGES];
     return [...base, ...PROJECT_STAGES.filter(title => !base.includes(title))];
   });
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [announce, setAnnounce] = useState('');
-  const listRef = useRef<HTMLOListElement>(null);
   const [extra, setExtra] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -69,26 +66,6 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
       setStages(list => [...list, title]);
     }
     setExtra('');
-  };
-  const moveStage = (title: string, to: number) => {
-    const from = all.indexOf(title);
-    if (from < 0 || to < 0 || to >= all.length || to === from) return;
-    const next = [...all];
-    next.splice(from, 1);
-    next.splice(to, 0, title);
-    setAll(next);
-    setAnnounce(`${title} na posição ${to + 1} de ${next.length}.`);
-  };
-  // Arraste pela alça (mouse, toque ou caneta): a nova posição é a quantidade de etapas acima do ponteiro.
-  const dragTo = (title: string, clientY: number) => {
-    const items = Array.from(listRef.current?.children ?? []);
-    const from = all.indexOf(title);
-    const to = items.reduce((count, element, index) => {
-      if (index === from) return count;
-      const box = element.getBoundingClientRect();
-      return clientY > box.top + box.height / 2 ? count + 1 : count;
-    }, 0);
-    moveStage(title, to);
   };
 
   const clientOptions = lookups.clients.filter(client => client.status !== 'encerrado' || client.id === project?.client_id).map(client => ({ value: client.id, label: client.name }));
@@ -169,35 +146,8 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
 
         <fieldset className="grid gap-3">
           <legend className="mb-1 font-display text-[17px] font-medium">Escopo</legend>
-          <p className="-mt-1 text-[13px] text-[var(--muted)] text-pretty">Marque as etapas que este projeto vai ter e arraste pela alça para mudar a sequência. Elas aparecem no projeto para acompanhar o que está pendente, em andamento ou concluído.</p>
-          <ol ref={listRef} className="grid gap-2">
-            {all.map((title, index) => {
-              const on = stages.includes(title);
-              return (
-                <li key={title} className={cn('flex min-h-12 items-center rounded-xl border transition-colors', on ? 'border-[var(--brand)] bg-[color-mix(in_srgb,var(--brand)_8%,transparent)]' : 'border-[var(--line)] hover:border-[var(--line-strong)]', dragging === title && 'relative z-10 bg-[var(--surface-2)] shadow-lg ring-2 ring-[var(--brand)]')}>
-                  <button type="button" aria-label={`Mover ${title}`} aria-describedby="stage-move-hint" title="Arraste para mudar a ordem"
-                    className={cn('grid size-11 shrink-0 touch-none place-items-center rounded-l-xl text-[var(--muted)] hover:text-[var(--text)] focus-visible:outline-2 focus-visible:outline-[var(--brand)]', dragging === title ? 'cursor-grabbing' : 'cursor-grab')}
-                    onPointerDown={event => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); setDragging(title); }}
-                    onPointerMove={event => { if (dragging === title) dragTo(title, event.clientY); }}
-                    onPointerUp={() => setDragging(null)} onPointerCancel={() => setDragging(null)}
-                    onKeyDown={event => {
-                      if (event.key === 'ArrowUp') { event.preventDefault(); moveStage(title, index - 1); }
-                      if (event.key === 'ArrowDown') { event.preventDefault(); moveStage(title, index + 1); }
-                    }}>
-                    <GripVertical size={18} aria-hidden />
-                  </button>
-                  <label className="flex min-h-12 flex-1 cursor-pointer items-center gap-3 py-2 pr-3">
-                    <input type="checkbox" className="size-4 shrink-0 accent-[var(--brand)]" checked={on} onChange={() => toggle(title)} />
-                    <span aria-hidden className="grid size-6 shrink-0 place-items-center rounded-full bg-[var(--surface-2)] text-[12px] font-bold tabular-nums text-[var(--muted)]">{index + 1}</span>
-                    <span className="font-medium">{title}</span>
-                    {on && <Check size={15} aria-hidden className="ml-auto text-[var(--accent)]" />}
-                  </label>
-                </li>
-              );
-            })}
-          </ol>
-          <p id="stage-move-hint" className="sr-only">Use as setas para cima e para baixo para mudar a posição.</p>
-          <p aria-live="polite" className="sr-only">{announce}</p>
+          <p className="-mt-1 text-[13px] text-[var(--muted)] text-pretty">Marque as etapas que este projeto vai ter e segure um bloco para arrastar e mudar a sequência. Elas aparecem no projeto para acompanhar o que está pendente, em andamento ou concluído.</p>
+          <StageList stages={all} selected={stages} onToggle={toggle} onReorder={setAll} />
           <div className="flex max-w-md gap-2">
             <input className="control" aria-label="Outra etapa" placeholder="Outra etapa (ex.: Sessão de fotos)" maxLength={160} value={extra} onChange={event => setExtra(event.target.value)}
               onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addStage(); } }} />
