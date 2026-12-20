@@ -209,6 +209,13 @@ await check('mapas e tópicos respeitam organização, projeto, área e vínculo
   const [node] = await as(colab, "insert into mind_nodes(organization_id,map_id,parent_id,title) values ($1,$2,$3,'Site') returning id", [orgA, map.id, root.id]);
   await as(colab, "update mind_nodes set color='blue',note='Início' where id=$1", [node.id]);
   await fails(as(colab, 'update mind_nodes set parent_id = null where id=$1', [node.id]), /permission/);
+  await as(colab, 'update mind_nodes set offset_x=-120,offset_y=48 where id=$1', [node.id]);
+  assert.deepEqual((await as(owner, 'select offset_x, offset_y from mind_nodes where id=$1', [node.id]))[0], { offset_x: -120, offset_y: 48 });
+  await fails(as(colab, 'update mind_nodes set offset_y=null where id=$1', [node.id]), /mind_node_offset/);
+  await fails(as(colab, 'update mind_nodes set offset_x=200000 where id=$1', [node.id]), /check/);
+  await as(ownerB, 'update mind_nodes set offset_x=0,offset_y=0 where id=$1', [node.id]);
+  assert.equal((await as(owner, 'select offset_x from mind_nodes where id=$1', [node.id]))[0].offset_x, -120);
+  await as(colab, "insert into mind_nodes(organization_id,map_id,parent_id,title,offset_x,offset_y) values ($1,$2,$3,'Livre',10,20)", [orgA, map.id, root.id]);
   await fails(as(ownerB, "insert into tasks(organization_id,title,mind_node_id) values ($1,'Tarefa',$2)", [orgB, node.id]), /indisponível/);
   const [task] = await as(colab, "insert into tasks(organization_id,title,mind_node_id) values ($1,'Site',$2) returning id", [orgA, node.id]);
   await fails(as(colab, "insert into tasks(organization_id,title,mind_node_id) values ($1,'Cópia',$2)", [orgA, node.id]), /unique/);

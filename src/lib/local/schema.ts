@@ -4,7 +4,7 @@
 const NOW = "(strftime('%Y-%m-%dT%H:%M:%fZ','now'))";
 const base = `id TEXT PRIMARY KEY, organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE, created_at TEXT NOT NULL DEFAULT ${NOW}, updated_at TEXT NOT NULL DEFAULT ${NOW}`;
 
-export const SCHEMA_VERSION = 6;
+export const SCHEMA_VERSION = 7;
 
 export const DDL = `
 PRAGMA foreign_keys = ON;
@@ -79,7 +79,9 @@ export const ADDED_COLUMNS: Array<[table: string, column: string, definition: st
   ['client_contracts', 'contract_status', "TEXT NOT NULL DEFAULT 'pendente'"],
   ['client_contracts', 'signed_at', 'TEXT'],
   ['client_contracts', 'expires_at', 'TEXT'],
-  ['tasks', 'mind_node_id', 'TEXT REFERENCES mind_nodes(id) ON DELETE SET NULL']
+  ['tasks', 'mind_node_id', 'TEXT REFERENCES mind_nodes(id) ON DELETE SET NULL'],
+  ['mind_nodes', 'offset_x', 'INTEGER'],
+  ['mind_nodes', 'offset_y', 'INTEGER']
 ];
 
 /** Colunas guardadas como JSON e booleanos, por tabela. */

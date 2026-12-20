@@ -172,21 +172,44 @@
   .mind-dots { background: radial-gradient(circle, color-mix(in srgb, var(--muted) 22%, transparent) 1px, transparent 1.3px) center / 20px 20px, var(--surface-1); }
   .mind-board { position: relative; overflow: hidden; background: var(--surface-1); border: 1px solid var(--outline); box-shadow: var(--shadow-1); border-radius: 24px; }
   .mind-stage { position: relative; height: clamp(380px, 55dvh, 840px); min-width: 0; overflow: hidden; }
-  .mind-viewport { position: absolute; inset: 0; display: flex; overflow: auto; cursor: grab; user-select: none; overscroll-behavior: contain; }
-  .mind-viewport:active { cursor: grabbing; }
-  .mind-plane { flex: none; margin: auto; overflow: clip; }
-  .mind-node { position: absolute; display: flex; align-items: center; justify-content: center; color: var(--ink); border-radius: 18px; background: color-mix(in srgb, var(--node-color) 18%, var(--surface-1)); border: 1px solid color-mix(in srgb, var(--node-color) 65%, var(--surface-1)); box-shadow: var(--shadow-1); }
+  .mind-stage.is-gliding { transition: background-position 260ms cubic-bezier(.2, .8, .2, 1), background-size 260ms cubic-bezier(.2, .8, .2, 1); }
+  .mind-viewport { position: absolute; inset: 0; overflow: clip; cursor: grab; user-select: none; touch-action: none; }
+  .mind-viewport:active, .mind-viewport.is-dragging * { cursor: grabbing; }
+  .mind-plane { position: absolute; top: 0; left: 0; width: 0; height: 0; transform-origin: 0 0; }
+  .is-gliding .mind-plane { transition: transform 260ms cubic-bezier(.2, .8, .2, 1); }
+  .mind-wires { position: absolute; top: 0; left: 0; overflow: visible; pointer-events: none; fill: none; stroke: var(--line-strong); stroke-width: 2; }
+  .mind-wires path { transition: d 240ms cubic-bezier(.2, .8, .2, 1); }
+  .mind-wires path.is-moving { transition: none; }
+  .mind-node { position: absolute; top: 0; left: 0; transition: translate 240ms cubic-bezier(.2, .8, .2, 1), scale 160ms ease-out, box-shadow 160ms ease-out; display: flex; align-items: center; justify-content: center; color: var(--ink); border-radius: 18px; background: color-mix(in srgb, var(--node-color) 18%, var(--surface-1)); border: 1px solid color-mix(in srgb, var(--node-color) 65%, var(--surface-1)); box-shadow: var(--shadow-1); }
   .mind-node[data-color="neutral"] { background: var(--surface-2); border-color: var(--line-strong); }
   .mind-node.is-root { background: var(--node-color); color: var(--surface-1); border-color: transparent; }
   .mind-node.is-root[data-color="neutral"] { background: var(--brand); color: var(--on-brand); }
   .mind-node:hover { border-color: var(--ink); }
   .mind-node.is-selected { box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--accent), var(--shadow-2); }
+  .mind-node.is-movable :is(.mind-topic, .mind-count) { cursor: grab; }
+  .mind-node.is-moving { z-index: 2; transition: scale 160ms ease-out, box-shadow 160ms ease-out; }
+  .mind-node.is-lifted { z-index: 3; scale: 1.05; box-shadow: 0 0 0 2px var(--surface-1), 0 0 0 4px var(--accent), var(--shadow-3); }
+  .mind-node.is-writing { z-index: 4; border-color: var(--accent); }
+  .mind-input { flex: 1; min-width: 0; resize: none; overflow: hidden; border: 0; outline: none; padding: 0 8px; background: transparent; color: inherit; text-align: center; font: inherit; font-size: 14px; line-height: 20px; font-weight: 700; user-select: text; cursor: text; }
+  .mind-input::placeholder { color: currentColor; opacity: .6; }
+  .mind-hint { position: absolute; left: 16px; bottom: 20px; margin: 0; font-size: 12px; color: var(--muted); pointer-events: none; }
   .mind-topic { flex: 1; min-width: 0; height: 100%; border-radius: inherit; font-size: 14px; line-height: 20px; font-weight: 700; padding: 0 8px; }
   .mind-topic span { display: block; white-space: nowrap; }
   .mind-topic:focus-visible, .mind-count:focus-visible { outline-color: var(--ink); outline-offset: 5px; }
   .mind-count { width: 40px; height: 40px; display: grid; place-items: center; margin-right: 4px; border-radius: 50%; }
   .mind-count span { min-width: 24px; border-radius: 16px; padding: 0 4px; background: var(--surface-1); color: var(--ink); font-size: 12px; font-weight: 700; line-height: 24px; }
   .mind-count:hover span, .mind-count[aria-expanded="false"] span { background: var(--ink); color: var(--surface-1); }
+  .mind-add { position: absolute; display: grid; place-items: center; width: 30px; height: 30px; opacity: 0; scale: .6; pointer-events: none; transition: opacity 140ms ease-out, scale 140ms ease-out; }
+  .mind-add span { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: var(--on-brand); box-shadow: var(--shadow-2); transition: scale 140ms ease-out; }
+  .mind-add:hover span { scale: 1.2; }
+  .mind-add[data-side="top"] { bottom: 100%; left: calc(50% - 15px); }
+  .mind-add[data-side="bottom"] { top: 100%; left: calc(50% - 15px); }
+  .mind-add[data-side="left"] { right: 100%; top: calc(50% - 15px); }
+  .mind-add[data-side="right"] { left: 100%; top: calc(50% - 15px); }
+  .mind-node.is-movable:hover { z-index: 1; }
+  .mind-node:hover > .mind-add { opacity: 1; scale: 1; pointer-events: auto; }
+  /* Sem mouse, o + aparece no bloco selecionado. */
+  @media (hover: none) { .mind-node.is-selected > .mind-add { opacity: 1; scale: 1; pointer-events: auto; } .mind-add::before { content: ""; position: absolute; inset: -5px; } }
   .mind-flags { position: absolute; top: -13px; right: 2px; display: flex; gap: 4px; color: var(--accent); padding: 4px; border-radius: 16px; border: 1px solid var(--outline); background: var(--surface-1); pointer-events: none; }
   .mind-zoom { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; border-radius: 24px; background: var(--surface-3); border: 1px solid var(--outline); box-shadow: var(--shadow-2); }
   .mind-toolbar { padding: 12px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; background: var(--surface-3); border-top: 1px solid var(--outline); }
@@ -199,6 +222,7 @@
   body:has(.mind-class[open]) { overflow: hidden; }
   @media (max-width: 639px) {
     .mind-stage { height: clamp(300px, 46dvh, 500px); }
+    .mind-hint { display: none; }
     .mind-zoom { right: 8px; bottom: 8px; }
     .mind-colors { order: 2; justify-content: center; width: 100%; }
     .mind-colors button { width: 44px; height: 44px; }

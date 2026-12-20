@@ -1,5 +1,5 @@
 import { downloadBlob } from '@/utils/csv';
-import type { Tree } from './layout';
+import { wire, type Tree } from './layout';
 
 export async function exportMap(title: string, tree: Tree, format: 'png' | 'txt') {
   const name = title.replace(/[\\/:*?"<>|]/g, '-') + '.' + format;
@@ -26,9 +26,9 @@ export async function exportMap(title: string, tree: Tree, format: 'png' | 'txt'
   ctx.fillRect(0, 0, tree.width, height);
   ctx.fillStyle = color('ink'); ctx.font = '600 22px "Clash Display", sans-serif';
   ctx.fillText(title, 32, 40, tree.width - 64);
-  ctx.translate(0, 48);
+  ctx.translate(-tree.x, 48 - tree.y);
   ctx.strokeStyle = color('line-strong'); ctx.lineWidth = 2;
-  for (const path of tree.links) ctx.stroke(new Path2D(path));
+  for (const { from, to } of tree.links) ctx.stroke(new Path2D(wire(from, to)));
   ctx.font = '700 14px Satoshi, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const { x, y, width, height, node, lines, depth } of tree.items) {
     const neutral = node.color === 'neutral';

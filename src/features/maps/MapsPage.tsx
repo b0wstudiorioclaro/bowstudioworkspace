@@ -83,7 +83,7 @@ function MapsWorkspace({ id }: { id?: string }) {
           <TextField className="w-full sm:w-64" label="Buscar mapas" type="search" placeholder="Nome ou projeto" value={query} onChange={e => setQuery(e.target.value)} />
         </div>
         {!filtered.length ? <Panel className="mind-dots"><EmptyState icon={Network} title={query ? 'Nenhum mapa encontrado' : 'Seu primeiro mapa começa com um tópico'}
-          text={query ? 'Tente outro nome ou projeto.' : 'Crie o mapa, selecione o tópico central e use “Filho” para abrir um ramo.'} /></Panel>
+          text={query ? 'Tente outro nome ou projeto.' : 'Crie o mapa, use “Filho” para abrir um ramo, escreva direto no bloco e arraste para onde quiser.'} /></Panel>
           : <div className="studio-cards">
             {filtered.map(map => {
               const topics = byMap.get(map.id) || [];

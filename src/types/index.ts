@@ -37,6 +37,8 @@ export interface MindMap extends Row { title: string; project_id: string | null 
 export type NodeColor = 'neutral' | 'blue' | 'purple' | 'orange' | 'pink' | 'green';
 export interface MindNode extends Row {
   map_id: string; parent_id: string | null; title: string; note: string; color: NodeColor;
+  /** Distância do centro do tópico pai, quando o bloco foi posicionado à mão. */
+  offset_x?: number | null; offset_y?: number | null;
 }
 export interface ClientContract { client_id: string; organization_id: string; contract_value: number | null; payment_method: string | null; tax_id: string | null; contact_name: string | null; contract_url: string | null; contract_file_path?: string | null; contract_status?: ContractStatus | null; signed_at?: string | null; expires_at?: string | null }
 export interface Project extends Row { project_url?: string | null; materials_url?: string | null; photo_url?: string | null; client_id: string | null; name: string; description: string | null; category: string | null; status: WorkStatus; priority: Priority; start_date: string | null; deadline: string | null; archived_at: string | null }

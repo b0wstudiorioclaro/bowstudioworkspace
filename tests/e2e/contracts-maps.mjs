@@ -55,10 +55,15 @@ const responsive = async (name, tab = page) => {
 };
 const child = async (parent, title, note = '') => {
   await click(parent); await click('Filho');
-  await label('Tópico *').fill(title);
-  if (note) await label('Anotações').fill(note);
-  await click('Adicionar');
+  await label('Nome do tópico').fill(title);
+  await page.keyboard.press('Enter');
   await button(title).waitFor();
+  if (note) {
+    await click('Editar tópico');
+    await label('Anotações').fill(note);
+    await click('Salvar');
+    await dialog.waitFor({ state: 'hidden' });
+  }
 };
 const title = 'Contrato de landing page';
 const map = 'Lançamento Café Bruma';
@@ -201,8 +206,8 @@ try {
   await click('Criar mapa');
   await button(map).focus();
   await page.keyboard.press('F2');
-  await label('Tópico *').fill(client);
-  await click('Salvar');
+  await label('Nome do tópico').fill(client);
+  await page.keyboard.press('Enter');
   await child(client, 'Identidade visual');
   await click('Roxo');
   await child(client, 'Site', 'Validar o fluxo de compra.');
