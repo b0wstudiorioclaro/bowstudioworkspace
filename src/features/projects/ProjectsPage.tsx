@@ -1,7 +1,7 @@
 import { LINK_KINDS, linkSource, readMedia } from './media';
 import { useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ExternalLink, CheckCircle2, ChevronDown, Circle, CircleDot, Eye, FilterX, FolderOpen, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ExternalLink, CheckCircle2, ChevronDown, Circle, CircleDot, Eye, FilterX, FolderOpen, Globe, ListChecks, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
 import { useToast } from '@/contexts/ToastContext';
 import { useLookups } from '@/hooks/useLookups';
@@ -169,15 +169,15 @@ export default function ProjectsPage() {
                       </div>
 
                       <div id={panelId} hidden={!expanded} className="border-t border-[var(--line)] px-3 pt-3 pb-4 sm:px-4">
-                        {media.links.length > 0 && (
+                        {(media.link || media.links.length > 0) && (
                           <ul className="mb-3 grid gap-2 sm:grid-cols-2" aria-label={`Links de ${project.name}`}>
-                            {media.links.map(item => {
-                              const Icon = item.kind === 'materiais' ? FolderOpen : Eye;
-                              const kind = LINK_KINDS[item.kind].label;
+                            {[...(media.link ? [{ kind: 'projeto' as const, label: '', url: media.link }] : []), ...media.links].map(item => {
+                              const Icon = item.kind === 'projeto' ? Globe : item.kind === 'materiais' ? FolderOpen : Eye;
+                              const kind = item.kind === 'projeto' ? 'Link do projeto' : LINK_KINDS[item.kind].label;
                               return (
                                 <li key={item.kind + item.url} className="min-w-0">
                                   <a href={item.url} target="_blank" rel="noopener noreferrer" aria-label={`${kind}: ${item.label || linkSource(item.url)}`} title={`Abrir ${item.label || kind} em nova aba`}
-                                    className={cn('flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2 font-bold no-underline transition-colors', item.kind === 'materiais' ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)]' : 'border-[var(--line-strong)] bg-[var(--surface-2)] text-[var(--ink)] hover:border-[var(--muted)]')}>
+                                    className={cn('flex min-h-12 items-center gap-3 rounded-xl border px-3 py-2 font-bold no-underline transition-colors', item.kind === 'materiais' ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent)] hover:border-[var(--accent)]' : item.kind === 'projeto' ? 'border-[color-mix(in_srgb,var(--green)_40%,transparent)] bg-[color-mix(in_srgb,var(--green)_8%,transparent)] text-[var(--green)] hover:border-[var(--green)]' : 'border-[var(--line-strong)] bg-[var(--surface-2)] text-[var(--ink)] hover:border-[var(--muted)]')}>
                                     <Icon size={18} aria-hidden className="mx-1 shrink-0" />
                                     <span className="grid min-w-0">
                                       <span className="truncate">{item.label || kind}</span>

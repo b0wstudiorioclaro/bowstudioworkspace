@@ -60,7 +60,7 @@ await step('cadastra projeto vinculado', async () => {
   await page.getByRole('button', { name: 'Novo projeto' }).click();
   await page.getByLabel(/^Nome do projeto/).fill('Landing page Clínica Norte');
   await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Clínica Norte' });
-  await page.getByLabel('Link do projeto').fill('https://projeto.example/preview');
+  await page.getByRole('textbox', { name: 'Link do projeto' }).fill('https://projeto.example/preview');
   await page.getByRole('group', { name: 'Links de materiais' }).getByRole('button', { name: 'Adicionar link' }).click();
   await page.getByLabel('Endereço do link de materiais 1').fill('arquivos.example/pasta?id=123');
   await page.getByRole('group', { name: 'Links de visualização' }).getByRole('button', { name: 'Adicionar link' }).click();
@@ -88,10 +88,11 @@ await step('links de materiais e de visualização aparecem antes das etapas e p
   assert.equal(await materials.getAttribute('href'), 'https://arquivos.example/pasta?id=123');
   assert.equal(await materials.getAttribute('target'), '_blank');
   assert.equal(await preview.getAttribute('href'), 'https://teste.example/home');
+  assert.equal(await page.getByRole('link', { name: 'Link do projeto: projeto.example', exact: true }).getAttribute('href'), 'https://projeto.example/preview');
   assert.ok(await materials.evaluate(el => { const list = el.closest('ul'); return list === list.parentElement.firstElementChild && list.nextElementSibling.tagName === 'OL'; }));
   await shot('02b-materiais');
   await page.getByRole('button', { name: 'Editar Landing page Clínica Norte' }).click();
-  assert.equal(await page.getByLabel('Link do projeto').inputValue(), 'https://projeto.example/preview');
+  assert.equal(await page.getByRole('textbox', { name: 'Link do projeto' }).inputValue(), 'https://projeto.example/preview');
   assert.equal(await page.getByLabel('Endereço do link de materiais 1').inputValue(), 'https://arquivos.example/pasta?id=123');
   await page.getByLabel('Endereço do link de materiais 1').fill('inválido');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
