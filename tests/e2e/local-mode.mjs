@@ -61,7 +61,11 @@ await step('cadastra projeto vinculado', async () => {
   await page.getByLabel(/^Nome do projeto/).fill('Landing page Clínica Norte');
   await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Clínica Norte' });
   await page.getByLabel('Link do projeto').fill('https://projeto.example/preview');
-  await page.getByLabel('Link de materiais').fill('arquivos.example/pasta?id=123');
+  await page.getByRole('group', { name: 'Links de materiais' }).getByRole('button', { name: 'Adicionar link' }).click();
+  await page.getByLabel('Endereço do link de materiais 1').fill('arquivos.example/pasta?id=123');
+  await page.getByRole('group', { name: 'Links de visualização' }).getByRole('button', { name: 'Adicionar link' }).click();
+  await page.getByLabel('Nome do link de visualização 1').fill('Site em teste');
+  await page.getByLabel('Endereço do link de visualização 1').fill('https://teste.example/home');
   await page.getByLabel(/^Status/).selectOption({ label: 'Em andamento' });
   await page.getByLabel(/^Prioridade/).selectOption({ label: 'Alta' });
   // Escopo: tira duas etapas que este projeto não vai ter.
@@ -77,25 +81,48 @@ await step('cadastra projeto vinculado', async () => {
   await page.getByText('1 de 4 etapas concluídas').waitFor();
   await page.getByText('Cliente quer a página no ar antes do Carnaval.').waitFor();
 });
-await step('materiais aparecem antes das etapas e podem ser editados sem mudar o link do projeto', async () => {
-  const materials = page.getByRole('link', { name: 'Link de materiais', exact: true });
+await step('links de materiais e de visualização aparecem antes das etapas e podem ser editados sem mudar o link do projeto', async () => {
+  const materials = page.getByRole('link', { name: 'Materiais: arquivos.example', exact: true });
+  const preview = page.getByRole('link', { name: 'Visualização: Site em teste', exact: true });
   const project = page.getByRole('link', { name: 'Abrir projeto Landing page Clínica Norte' });
   assert.equal(await materials.getAttribute('href'), 'https://arquivos.example/pasta?id=123');
   assert.equal(await materials.getAttribute('target'), '_blank');
-  assert.ok(await materials.evaluate(el => el === el.parentElement.firstElementChild && el.nextElementSibling.tagName === 'OL'));
+  assert.equal(await preview.getAttribute('href'), 'https://teste.example/home');
+  assert.ok(await materials.evaluate(el => { const list = el.closest('ul'); return list === list.parentElement.firstElementChild && list.nextElementSibling.tagName === 'OL'; }));
   await shot('02b-materiais');
   await page.getByRole('button', { name: 'Editar Landing page Clínica Norte' }).click();
   assert.equal(await page.getByLabel('Link do projeto').inputValue(), 'https://projeto.example/preview');
-  assert.equal(await page.getByLabel('Link de materiais').inputValue(), 'https://arquivos.example/pasta?id=123');
-  await page.getByLabel('Link de materiais').fill('inválido');
+  assert.equal(await page.getByLabel('Endereço do link de materiais 1').inputValue(), 'https://arquivos.example/pasta?id=123');
+  await page.getByLabel('Endereço do link de materiais 1').fill('inválido');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
-  await page.getByText('Informe um link de materiais válido.').waitFor();
-  await page.getByLabel('Link de materiais').fill('https://arquivos.example/revisao');
+  await page.getByText('Confira o link inválido: ele não é um endereço válido.').waitFor();
+  await page.getByLabel('Endereço do link de materiais 1').fill('https://arquivos.example/revisao');
+  await page.getByRole('group', { name: 'Links de materiais' }).getByRole('button', { name: 'Adicionar outro' }).click();
+  await page.getByLabel('Nome do link de materiais 2').fill('Brandbook');
+  await page.getByLabel('Endereço do link de materiais 2').fill('https://www.figma.com/design/abc/Brandbook');
+  await shot('02c-links-do-projeto');
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();
   await page.getByRole('dialog').waitFor({ state: 'hidden' });
   assert.equal(await materials.getAttribute('href'), 'https://arquivos.example/revisao');
+  assert.equal(await page.getByRole('link', { name: 'Materiais: Brandbook', exact: true }).getAttribute('href'), 'https://www.figma.com/design/abc/Brandbook');
+  assert.equal(await preview.getAttribute('href'), 'https://teste.example/home');
   assert.equal(await project.getAttribute('href'), 'https://projeto.example/preview');
   await page.getByText('1 de 4 etapas concluídas').waitFor();
+});
+await step('links de materiais ficam nos arquivos do cliente e voltam como sugestão no projeto', async () => {
+  await page.getByRole('link', { name: 'Clientes', exact: true }).click();
+  await page.getByText('Clínica Norte').first().click();
+  await page.getByRole('tab', { name: 'Arquivos' }).or(page.getByRole('button', { name: 'Arquivos', exact: true })).first().click();
+  await page.getByText('Brandbook', { exact: true }).waitFor();
+  await page.getByText('Materiais · Landing page Clínica Norte').first().waitFor();
+  await shot('02d-arquivos-do-cliente');
+  await page.getByRole('link', { name: 'Projetos', exact: true }).click();
+  await page.getByRole('button', { name: 'Novo projeto' }).click();
+  await page.getByLabel('Cliente', { exact: true }).selectOption({ label: 'Clínica Norte' });
+  await page.getByRole('button', { name: 'Brandbook' }).click();
+  assert.equal(await page.getByLabel('Endereço do link de materiais 1').inputValue(), 'https://www.figma.com/design/abc/Brandbook');
+  await page.getByRole('button', { name: 'Cancelar' }).click();
+  await page.getByRole('dialog').waitFor({ state: 'hidden' });
 });
 await step('cria demanda atrasada e muda o status', async () => {
   await page.getByRole('link', { name: 'Demandas' }).click();
@@ -159,7 +186,8 @@ await step('dados continuam depois de recarregar', async () => {
   await shot('05-briefing-respondido');
   await page.getByRole('link', { name: 'Projetos', exact: true }).click();
   await page.getByRole('button', { name: /^Landing page Clínica Norte/ }).first().click();
-  assert.equal(await page.getByRole('link', { name: 'Link de materiais', exact: true }).getAttribute('href'), 'https://arquivos.example/revisao');
+  assert.equal(await page.getByRole('link', { name: 'Materiais: arquivos.example', exact: true }).getAttribute('href'), 'https://arquivos.example/revisao');
+  assert.equal(await page.getByRole('link', { name: 'Visualização: Site em teste', exact: true }).getAttribute('href'), 'https://teste.example/home');
   await page.getByRole('link', { name: 'Notificações' }).first().click();
 });
 await step('tema claro e sair', async () => {

@@ -4,6 +4,9 @@ import { Avatar } from '@/components/ui/Layout';
 import { isLocalMode } from '@/lib/supabase';
 import { uploadLogo } from '@/services/media';
 import { mediaFields, projectUrl, readMedia } from './media';
+import { ProjectLinks } from './ProjectLinks';
+import { linkMaterialsToClient } from './clientLinks';
+import { useRecords } from '@/hooks/useRecords';
 import { useState, type FormEvent } from 'react';
 import { Plus } from 'lucide-react';
 import { useCurrentOrg } from '@/contexts/OrgContext';
@@ -15,7 +18,7 @@ import { SelectField, TextArea, TextField } from '@/components/ui/Field';
 import { PRIORITY, STATUS, WORK_STATUSES, options } from '@/utils/labels';
 import { StageList } from '@/features/projects/StageList';
 import { PROJECT_STAGES, syncStages } from '@/features/projects/stages';
-import type { Deliverable, Project } from '@/types';
+import type { ClientFile, Deliverable, Project, ProjectLink } from '@/types';
 
 interface Api {
   insert: (row: Partial<Project>) => Promise<Project>;
@@ -35,7 +38,7 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
   const { user } = useAuth();
   const [media] = useState(() => readMedia(project));
   const [link, setLink] = useState(media.link);
-  const [materials, setMaterials] = useState(media.materials);
+  const [links, setLinks] = useState<ProjectLink[]>(media.links);
   const [photo, setPhoto] = useState(media.photo);
   const [uploading, setUploading] = useState(false);
   const [newName, setNewName] = useState('');
@@ -56,6 +59,8 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const set = (key: keyof typeof values, value: string) => setValues(state => ({ ...state, [key]: value }));
+  const linkedClient = values.client_id && values.client_id !== 'new' ? values.client_id : '';
+  const clientFiles = useRecords<ClientFile>('client_files', { match: { client_id: linkedClient }, enabled: Boolean(linkedClient) && can.view('clientes') });
 
   const selected = all.filter(title => stages.includes(title));
   const toggle = (title: string) => setStages(list => list.includes(title) ? list.filter(item => item !== title) : [...list, title]);
@@ -78,9 +83,14 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
     if (!values.name.trim()) { setError('Informe o nome do projeto.'); return; }
     if (values.deadline && values.start_date && values.deadline < values.start_date) { setError('A entrega precisa ser igual ou posterior ao início.'); return; }
     if (saving || uploading) return;
-    let url: string, materialsUrl: string;
+    let url: string;
+    const cleaned: ProjectLink[] = [];
     try { url = projectUrl(link); } catch { setError('Informe um link do projeto válido.'); return; }
-    try { materialsUrl = projectUrl(materials); } catch { setError('Informe um link de materiais válido.'); return; }
+    for (const item of links) {
+      if (!item.url.trim()) continue;
+      try { cleaned.push({ kind: item.kind, label: item.label.trim(), url: projectUrl(item.url) }); }
+      catch { setError(`Confira o link ${item.label.trim() ? `“${item.label.trim()}”` : item.url.trim()}: ele não é um endereço válido.`); return; }
+    }
     setSaving(true);
     try {
       let clientId = values.client_id;
@@ -92,13 +102,20 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
       const row = {
         name: values.name.trim(), client_id: clientId || null, category: values.category || null, status: values.status as Project['status'],
         priority: values.priority as Project['priority'], start_date: values.start_date || null, deadline: values.deadline || null,
-        ...mediaFields(isLocalMode, values.description, url, photo, materialsUrl)
+        ...mediaFields(isLocalMode, values.description, url, photo, cleaned)
       };
       let id = savedId;
       if (id) await api.update(id, row);
       else { id = (await api.insert(row)).id; setSavedId(id); }
       if (id) await syncStages(orgId, id, selected, deliverables);
       notify(project ? 'Projeto atualizado' : 'Projeto cadastrado');
+      // Materiais do projeto também ficam nos Arquivos do cliente. O projeto já está salvo se isto falhar.
+      if (can.editClients && clientId) {
+        try {
+          const added = await linkMaterialsToClient(orgId, clientId, row.name, cleaned);
+          if (added) notify(added > 1 ? `${added} links de materiais salvos no cliente` : 'Link de materiais salvo no cliente');
+        } catch (failure) { notify(`Projeto salvo, mas os materiais não foram para o cliente: ${(failure as Error).message}`, { error: true }); }
+      }
       onClose();
     } catch (failure) { setError((failure as Error).message); }
     finally { setSaving(false); }
@@ -114,7 +131,7 @@ export function ProjectForm({ project, deliverables, categories, api, onClose }:
           <SelectField label="Categoria" placeholder="Sem categoria" options={categoryOptions} value={values.category} onChange={event => set('category', event.target.value)} />
           {values.client_id === 'new' && <TextField className="sm:col-span-2" label="Nome do novo cliente" required value={newName} onChange={event => setNewName(event.target.value)} hint="Salvo em Clientes como projeto pontual. Se o nome já existir, usaremos o cadastro ativo." />}
           <TextField className="sm:col-span-2" label="Link do projeto" type="url" value={link} placeholder="https://" onChange={event => setLink(event.target.value)} />
-          <TextField className="sm:col-span-2" label="Link de materiais" type="url" value={materials} placeholder="https://" onChange={event => setMaterials(event.target.value)} />
+          <ProjectLinks links={links} onChange={setLinks} clientFiles={clientFiles.rows} />
           <div className="flex items-center gap-3 sm:col-span-2">
             <Avatar square size={64} name={values.name || '?'} src={photo || lookups.client(values.client_id)?.logo_url} />
             <div className="grid gap-1">

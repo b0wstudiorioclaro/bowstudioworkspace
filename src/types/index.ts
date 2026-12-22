@@ -47,7 +47,9 @@ export interface MindNode extends Row {
   offset_x?: number | null; offset_y?: number | null;
 }
 export interface ClientContract { client_id: string; organization_id: string; contract_value: number | null; payment_method: string | null; tax_id: string | null; contact_name: string | null; contract_url: string | null; contract_file_path?: string | null; contract_status?: ContractStatus | null; signed_at?: string | null; expires_at?: string | null }
-export interface Project extends Row { project_url?: string | null; materials_url?: string | null; photo_url?: string | null; client_id: string | null; name: string; description: string | null; category: string | null; status: WorkStatus; priority: Priority; start_date: string | null; deadline: string | null; archived_at: string | null }
+export type ProjectLinkKind = 'materiais' | 'visualizacao';
+export interface ProjectLink { kind: ProjectLinkKind; label: string; url: string }
+export interface Project extends Row { project_url?: string | null; materials_url?: string | null; links?: ProjectLink[] | null; photo_url?: string | null; client_id: string | null; name: string; description: string | null; category: string | null; status: WorkStatus; priority: Priority; start_date: string | null; deadline: string | null; archived_at: string | null }
 export interface Deliverable extends Row { project_id: string; title: string; status: WorkStatus; due_date: string | null; position: number }
 export interface ChecklistItem { id: string; title: string; done: boolean }
 export interface Editorial { type?: string; stage?: string; copy?: string; scheduled_at?: string; published_at?: string }

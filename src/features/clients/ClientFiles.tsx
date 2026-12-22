@@ -11,17 +11,11 @@ import { EmptyState, ErrorBanner, Skeleton } from '@/components/ui/Feedback';
 import { Panel } from '@/components/ui/Layout';
 import { openFileUrl, uploadClientFile } from '@/services/media';
 import { dateTime } from '@/utils/format';
+import { linkSource } from '@/features/projects/media';
 import type { ClientFile } from '@/types';
 
 const size = (bytes: number | null) => bytes == null ? '' : bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB`;
-const source = (url: string | null) => {
-  if (!url) return 'Link';
-  if (/drive\.google|docs\.google/i.test(url)) return 'Google Drive';
-  if (/figma\.com/i.test(url)) return 'Figma';
-  if (/dropbox/i.test(url)) return 'Dropbox';
-  if (/canva\.com/i.test(url)) return 'Canva';
-  try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return 'Link'; }
-};
+const source = linkSource;
 
 /** Arquivos do cliente: links (Drive, Figma, pastas) e arquivos enviados ao workspace. */
 export function ClientFiles({ clientId, clientName }: { clientId: string; clientName: string }) {
